@@ -8,11 +8,15 @@
  * then open the admin page and choose a new one. No orders are lost.
  */
 const TABS = {
-  Outings: ['id', 'theme', 'titleValentine', 'titleChristmas', 'status', 'date', 'dinner', 'show', 'end', 'price', 'nights', 'deadline', 'note', 'place', 'address', 'venmo', 'booth'],
+  Outings: ['id', 'theme', 'titleValentine', 'titleChristmas', 'status', 'date', 'dinner', 'show', 'end', 'price', 'nights', 'deadline', 'note', 'place', 'address', 'venmo', 'booth', 'tab'],
   People: ['id', 'last', 'first', 'phone', 'mason'],
-  Orders: ['id', 'token', 'outing', 'created', 'updated', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'chicken', 'prime', 'ravioli', 'free', 'paid', 'venmoTap', 'note', 'adminNote', 'person', 'source', 'party'],
   Texts: ['id', 'outing', 'kind', 'who', 'at']
 };
+// Every show has its own tab of orders. The first columns are for reading; the rest are hidden and belong to the app.
+const ORDER = { last: 'Last name', first: 'First name', phone: 'Phone', going: 'Going', date: 'Night', tickets: 'Tickets', chicken: 'Chicken', prime: 'Prime rib', ravioli: 'Ravioli', free: 'Free', paid: 'Paid',
+  names: 'Names on the tickets', note: 'Their note', adminNote: 'My note', id: 'id', token: 'token', outing: 'outing', created: 'created', updated: 'updated', venmoTap: 'venmoTap', person: 'person', source: 'source', party: 'party' };
+const ORDER_SHOWN = 14;
+const cols_ = tab => tab === 'Orders' ? Object.keys(ORDER) : TABS[tab];
 const MEALS = ['chicken', 'prime', 'ravioli'];
 const NUMBERS = ['price', 'tickets', 'free', 'paid'].concat(MEALS);
 const total_ = o => MEALS.reduce((n, k) => n + (o[k] || 0), 0);
@@ -27,10 +31,15 @@ function doPost(e) {
   let out;
   try {
     const q = JSON.parse(e.postData.contents);
-    const lock = LockService.getScriptLock();
-    lock.waitLock(25000);
-    try { out = { ok: true, data: route_(q) }; SpreadsheetApp.flush(); }
-    finally { lock.releaseLock(); }
+    // Looking things up never waits in line. Only saving does.
+    const looking = ['guest', 'names', 'past', 'hasPasscode'].indexOf(q.fn) >= 0 && props_().getProperty('SPLIT');
+    if (looking) { TIDY = true; out = { ok: true, data: route_(q) }; }
+    else {
+      const lock = LockService.getScriptLock();
+      lock.waitLock(25000);
+      try { splitOrders_(); out = { ok: true, data: route_(q) }; SpreadsheetApp.flush(); }
+      finally { lock.releaseLock(); }
+    }
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err), code: err && err.code || '' };
   }
@@ -61,8 +70,8 @@ function guest_(token) {
   const outings = read_('Outings');
   const open = outings.find(o => o.status === 'open');
   // A returning guest sees their own order until a new show opens.
-  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order), v: 4 };
-  return { v: 4, outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
+  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order), v: 5 };
+  return { v: 5, outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
 }
 
 function forGuest_(o) {
@@ -131,7 +140,6 @@ function party_(list, o) {
   const clean = list.slice(0, 40).map(p => {
     const r = { last: text_(p.last, 40), first: text_(p.first, 40), phone: phone_(p.phone) };
     MEALS.forEach(k => { r[k] = count_(p[k]); used[k] = (used[k] || 0) + r[k]; });
-    if (p.add) r.add = 1;
     if (!r.last) fail_('Add a last name for each person you added.');
     if (!total_(r)) fail_('Pick dinners for ' + r.last + '.');
     if (r.phone && r.phone.length < 10) fail_('Check the phone number for ' + r.last + '.');
@@ -178,10 +186,10 @@ const sameFirst_ = (a, b) => { const x = firsts_(a), y = firsts_(b); return x.so
 const maybeFirst_ = (a, b) => !firsts_(a).length || !firsts_(b).length || sameFirst_(a, b);
 const key_ = p => plain_(p.last) + '|' + plain_(p.first);
 
-/** Names on the list that start with the two letters someone typed, for the drop-down. Never phone numbers. */
+/** Names on the list for the drop-down. The page asks for them once, so they show the moment someone types. Never phone numbers. */
 function names_(a) {
-  const start = plain_(a.start).slice(0, 2);
-  if (start.length < 2) return [];
+  const start = a.all ? '' : plain_(a.start).slice(0, 2);
+  if (!a.all && start.length < 2) return [];
   const all = read_('Orders'), own = a.token && all.find(o => o.token === a.token);
   const open = read_('Outings').find(o => own ? o.id === own.outing : o.status === 'open');
   const hit = p => plain_(p.last).indexOf(start) === 0, taken = {}, mine = {};
@@ -264,6 +272,7 @@ function saveOuting_(a) {
     place: text_(a.place, 80), address: text_(a.address, 150), venmo: text_(a.venmo, 40).replace(/[^\w-]/g, ''), booth: text_(a.booth, 40) });
   if (o.status === 'open') all.forEach(x => { if (x.id !== o.id && x.status === 'open') { x.status = 'closed'; write_('Outings', x); } });
   write_('Outings', o);
+  nameTab_(o);
   if (a.moveOrders && oldDate && oldDate !== o.date) read_('Orders').forEach(r => {
     if (r.outing === o.id && r.date === oldDate) { r.date = o.date; write_('Orders', r); }
   });
@@ -339,7 +348,7 @@ function importOld_(a) {
       place: "Rattlin' D Playhouse", address: '505 Hope Circle, Hurricane, UT 84737', venmo: 'nkimzey', booth: 'Kimzey' });
   }
   append_('People', people);
-  append_('Orders', orders);
+  append_('Orders', orders, outing);
   props_().setProperty('IMPORTED', m[0]);
 }
 
@@ -362,24 +371,76 @@ function book_() {
   if (id) return BOOK = SpreadsheetApp.openById(id);
   BOOK = SpreadsheetApp.create("Rattlin' D Tickets");
   const blank = BOOK.getSheets()[0];
-  Object.keys(TABS).forEach(name => {
-    const s = BOOK.insertSheet(name);
-    s.getRange(1, 1, 1, TABS[name].length).setValues([TABS[name]]).setFontWeight('bold');
-    s.setFrozenRows(1);
-  });
+  Object.keys(TABS).forEach(name => heading_(BOOK.insertSheet(name), TABS[name]));
   BOOK.deleteSheet(blank);
   props_().setProperty('SHEET', BOOK.getId());
+  props_().setProperty('SPLIT', '1');
   return BOOK;
 }
 
-function read_(tab) {
-  const cols = TABS[tab];
-  if (tab === 'People') tidyPeople_();
-  return book_().getSheetByName(tab).getDataRange().getValues().slice(1).filter(r => r[0] !== '').map(r => {
+function heading_(s, titles) {
+  s.getRange(1, 1, 1, titles.length).setValues([titles]).setFontWeight('bold');
+  s.setFrozenRows(1);
+}
+
+const tabName_ = o => (o.theme === 'christmas' ? 'Christmas ' : "Valentine's ") + o.date.slice(0, 4);
+const freeName_ = name => { let n = name, i = 2; while (book_().getSheetByName(n)) n = name + ' (' + i++ + ')'; return n; };
+
+/** The tab that holds one show's orders. Found by its number, so Nicole can rename or move it. */
+function showTab_(outing) {
+  const o = read_('Outings').find(x => x.id === outing);
+  if (!o) fail_('That show is no longer there.');
+  const have = o.tab && book_().getSheets().find(s => String(s.getSheetId()) === o.tab);
+  if (have) return have;
+  const s = book_().insertSheet(freeName_(tabName_(o)), 0), n = cols_('Orders').length;
+  heading_(s, cols_('Orders').map(c => ORDER[c]));
+  s.hideColumns(ORDER_SHOWN + 1, n - ORDER_SHOWN);
+  o.tab = String(s.getSheetId());
+  write_('Outings', o);
+  return s;
+}
+
+/** Keeps the tab's name matching the show, unless Nicole gave it a name of her own. */
+function nameTab_(o) {
+  const s = showTab_(o.id), now = s.getName(), want = tabName_(o);
+  if (/^(Christmas|Valentine's) \d{4}( \(\d+\))?$/.test(now) && now.replace(/ \(\d+\)$/, '') !== want) s.setName(freeName_(want));
+}
+
+/** Once only: moves the orders from the single old tab into a tab for each show. The old tab is hidden, not deleted. */
+function splitOrders_() {
+  if (!props_().getProperty('SHEET') || props_().getProperty('SPLIT')) return;
+  const old = book_().getSheetByName('Orders'), was = ['id', 'token', 'outing', 'created', 'updated', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'chicken', 'prime', 'ravioli', 'free', 'paid', 'venmoTap', 'note', 'adminNote', 'person', 'source', 'party'];
+  heading_(book_().getSheetByName('Outings'), TABS.Outings);
+  if (old) {
+    const all = rows_(old, was);
+    read_('Outings').slice().sort((x, y) => x.date < y.date ? -1 : 1).forEach(o => { showTab_(o.id); append_('Orders', all.filter(x => x.outing === o.id), o.id); });
+    old.setName(freeName_('Old orders (backup)'));
+    old.hideSheet();
+  }
+  props_().setProperty('SPLIT', '1');
+}
+
+// What each tab holds, kept for the length of one request.
+let SEEN = {};
+function values_(s) { const k = s.getSheetId(); return SEEN[k] || (SEEN[k] = s.getDataRange().getValues()); }
+function changed_(s) { delete SEEN[s.getSheetId()]; }
+
+function rows_(s, cols) {
+  const at = cols.indexOf('id');
+  return values_(s).slice(1).filter(r => r[at] !== '' && r[at] !== undefined).map(r => {
     const o = {};
     cols.forEach((c, i) => o[c] = NUMBERS.indexOf(c) >= 0 ? Number(r[i]) || 0 : r[i] === undefined ? '' : String(r[i]));
     return o;
   });
+}
+
+function read_(tab) {
+  if (tab === 'Orders') {
+    const tabs = read_('Outings').map(o => o.tab).filter(String);
+    return book_().getSheets().filter(s => tabs.indexOf(String(s.getSheetId())) >= 0).reduce((all, s) => all.concat(rows_(s, cols_('Orders'))), []);
+  }
+  if (tab === 'People') tidyPeople_();
+  return rows_(book_().getSheetByName(tab), TABS[tab]);
 }
 
 /** Nicole can type names straight into the People tab. New rows get an id, and phone numbers can be typed any way. */
@@ -388,6 +449,7 @@ function tidyPeople_() {
   if (TIDY) return;
   TIDY = true;
   const s = book_().getSheetByName('People'), n = s.getLastRow() - 1, w = TABS.People.length;
+  changed_(s);
   if (n < 1) return;
   s.getRange(2, 1, n, w).getValues().forEach((r, i) => {
     const phone = phone_(r[3]), lost = !r[0] && (String(r[1]).trim() || String(r[2]).trim());
@@ -397,25 +459,34 @@ function tidyPeople_() {
 
 // Words are stored with a leading ' so the sheet never turns them into a date or a formula.
 function row_(tab, o) {
-  return TABS[tab].map(c => NUMBERS.indexOf(c) >= 0 ? Number(o[c]) || 0 : o[c] ? "'" + o[c] : '');
+  if (tab === 'Orders') o = Object.assign({}, o, { names: (o.party ? JSON.parse(o.party) : []).map(p => [p.last, p.first].filter(String).join(', ') + ': ' + total_(p) + ' (' + MEALS.filter(k => p[k]).map(k => p[k] + ' ' + ORDER[k].toLowerCase()).join(', ') + ')').join('; ') });
+  return cols_(tab).map(c => NUMBERS.indexOf(c) >= 0 ? Number(o[c]) || 0 : o[c] ? "'" + o[c] : '');
+}
+
+function find_(s, tab, id) {
+  const c = cols_(tab).indexOf('id');
+  return values_(s).findIndex((r, i) => i > 0 && String(r[c]) === id) + 1;
 }
 
 function write_(tab, o) {
-  const s = book_().getSheetByName(tab), n = Math.max(s.getLastRow(), 1);
-  const at = s.getRange(1, 1, n, 1).getValues().findIndex(r => String(r[0]) === o.id);
-  s.getRange(at > 0 ? at + 1 : n + 1, 1, 1, TABS[tab].length).setValues([row_(tab, o)]);
+  const s = tab === 'Orders' ? showTab_(o.outing) : book_().getSheetByName(tab);
+  s.getRange(find_(s, tab, o.id) || Math.max(s.getLastRow(), 1) + 1, 1, 1, cols_(tab).length).setValues([row_(tab, o)]);
+  changed_(s);
 }
 
-function append_(tab, list) {
+function append_(tab, list, outing) {
   if (!list.length) return;
-  const s = book_().getSheetByName(tab);
-  s.getRange(s.getLastRow() + 1, 1, list.length, TABS[tab].length).setValues(list.map(o => row_(tab, o)));
+  const s = tab === 'Orders' ? showTab_(outing) : book_().getSheetByName(tab);
+  s.getRange(s.getLastRow() + 1, 1, list.length, cols_(tab).length).setValues(list.map(o => row_(tab, o)));
+  changed_(s);
 }
 
 function remove_(tab, id) {
-  const s = book_().getSheetByName(tab);
-  const at = s.getRange(1, 1, Math.max(s.getLastRow(), 1), 1).getValues().findIndex(r => String(r[0]) === id);
-  if (at > 0) s.deleteRow(at + 1);
+  const tabs = tab === 'Orders' ? read_('Outings').map(o => o.tab).filter(String) : [];
+  book_().getSheets().filter(s => tab === 'Orders' ? tabs.indexOf(String(s.getSheetId())) >= 0 : s.getName() === tab).forEach(s => {
+    const at = find_(s, tab, id);
+    if (at) { s.deleteRow(at); changed_(s); }
+  });
 }
 
 /* ---------- small helpers ---------- */

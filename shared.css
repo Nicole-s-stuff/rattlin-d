@@ -19,7 +19,7 @@ label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
 small{font-size:14px;color:var(--soft);font-weight:400}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .err{color:#a3122f;font-weight:600}
-.step{display:grid;grid-template-columns:52px 48px 52px;align-items:center;text-align:center}
+.step{flex:none;display:grid;grid-template-columns:52px 48px 52px;align-items:center;text-align:center}
 .step button{width:52px;height:52px;padding:0;font-size:28px;line-height:1}
 .step output{font:900 32px/1 'Londrina Solid',Impact,sans-serif}
 dialog{border:0;border-radius:18px;padding:20px;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink);background:#fff}
@@ -57,3 +57,4 @@ fieldset{border:0;padding:0;margin:0}
 .why{background:#fce6f0;border:2px solid var(--pink);border-radius:10px;padding:10px 12px;font-weight:600}
 .was{display:flex;align-items:center;justify-content:space-between;gap:12px;border:2px solid var(--line);border-radius:14px;padding:10px 12px 10px 14px}
 .was small{display:block}.was button{flex:none;padding-inline:14px}
+.sug p{padding:12px 16px;color:var(--soft)}
