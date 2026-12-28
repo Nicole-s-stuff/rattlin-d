@@ -317,32 +317,51 @@ $('share').onclick = () => {
 };
 
 /* texting, one tap per person, from Nicole's own phone */
+const PER_GROUP = 10; // bigger group texts often fail on some phone carriers
+const smsMany = (phones, body) => (/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'sms:/open?addresses=' + phones.join(',') + '&body=' : 'sms:' + phones.join(',') + '?body=') + encodeURIComponent(body);
 const KINDS = {
   ask: { name: 'Do you want tickets?', to: () => quiet().filter(p => !p.mason).map(p => ({ id: p.id, name: full(p), phone: p.phone })), none: 'Everyone has answered.', msg: () => invite().replace(guestUrl, '[link]') },
   owe: { name: 'You still owe', to: () => mine().filter(o => o.going === 'yes' && left(o) > 0).map(person_), none: 'Nobody owes anything.', msg: () => "Hi! You still owe [owes] for your Rattlin' D tickets on [night]. You can pay with Venmo here: [link]" },
-  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').flatMap(o => [person_(o), ...party(o).filter(p => p.phone).map(p => ({ id: o.id + p.phone, name: fullName(p) + ' (with ' + o.last + ')', phone: p.phone, o, p }))]), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. At the ticket booth, say [booth] Directions and details: [link]' }
+  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').flatMap(o => [person_(o), ...party(o).filter(p => p.phone).map(p => ({ id: o.id + p.phone, name: fullName(p) + ' (with ' + o.last + ')', phone: p.phone, o, p }))]), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. At the ticket booth, say [booth] Directions and details: [link]',
+    all: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. At the ticket booth, say ' + booth(show(), '[your last name]') + ' Directions: [directions]' }
 };
 // Leaves out the tickets of anyone who gets their own text.
 function mineOnly(o) { const r = {}; MEALS.forEach(([k]) => r[k] = o[k] - party(o).filter(p => p.phone).reduce((n, p) => n + p[k], 0)); return meals(r) ? r : o; }
+const maps = () => 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(show().address);
 function person_(o) { return { id: o.id, name: full(o), phone: o.phone, o }; }
 // Someone added to a friend's order gets directions, never the friend's private order link.
-const words = (t, p) => { const o = p.o, own = o && (p.p || mineOnly(o)); return t.split('[link]').join(p.p ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(show().address) : guestUrl + (o ? '#r=' + o.token : '')).split('[booth]').join(o ? booth(show(), (p.p || o).last) : '').split('[night]').join(o ? longDay(o.date) : longDay(show().date)).split('[owes]').join(o ? money(Math.max(0, left(o))) : '').split('[order]').join(o ? plural(meals(own), 'ticket') + ' (' + mealText(own) + ')' : ''); };
+const words = (t, p) => { const o = p.o, own = o && (p.p || mineOnly(o)); return t.split('[link]').join(p.p ? maps() : guestUrl + (o ? '#r=' + o.token : '')).split('[booth]').join(o ? booth(show(), (p.p || o).last) : '').split('[night]').join(o ? longDay(o.date) : longDay(show().date)).split('[owes]').join(o ? money(Math.max(0, left(o))) : '').split('[order]').join(o ? plural(meals(own), 'ticket') + ' (' + mealText(own) + ')' : ''); };
 $('text').onclick = () => {
-  let kind = 'ask', night = ''; const msg = {};
-  open_('<h2>Text people</h2><div class="body"><label>What’s it about?<select id="xK">' + Object.entries(KINDS).map(([k, v]) => '<option value="' + k + '">' + v.name + ' (' + v.to().length + ')</option>').join('') + '</select></label><label id="xNL">Which night?<select id="xN"></select></label>' +
-    '<label>Message<textarea id="xM" rows="6"></textarea></label><small>Words in [brackets] are filled in for each person. Tap Text, then hit send in Messages.</small><ul class="tx" id="xL"></ul><button type="button" data-x>Done</button></div>', 'Text people');
+  let kind = 'ask', night = '', how = 'group', next = []; const msg = {}, skip = new Set();
+  open_('<h2>Text people</h2><div class="body"><label>What’s it about?<select id="xK">' + Object.entries(KINDS).map(([k, v]) => '<option value="' + k + '">' + v.name + ' (' + v.to().length + ')</option>').join('') + '</select></label><label id="xWL">How?<select id="xW"><option value="group">Group text</option><option value="one">One person at a time</option></select></label><label id="xNL">Which night?<select id="xN"></select></label>' +
+    '<label>Message<textarea id="xM" rows="6"></textarea></label><small><span id="xH"></span></small><div class="box" id="xG"></div><ul class="tx" id="xL"></ul><button type="button" data-x>Done</button></div>', 'Text people');
+  const together = t => t.split('[link]').join(guestUrl).split('[directions]').join(maps()).split('[night]').join(longDay(night || show().date));
   const rows = () => {
     const sent = {}; S.d.texts.forEach(t => { if (t.outing === S.id && t.kind === kind) sent[t.who] = t.at; });
     const l = KINDS[kind].to().filter(p => !night || p.o && p.o.date === night).sort((a, b) => !!sent[a.id] - !!sent[b.id] || !a.phone - !b.phone || a.name.localeCompare(b.name));
+    const group = how === 'group' && kind !== 'owe', todo = l.filter(p => p.phone && !sent[p.id] && !skip.has(p.id)).filter((p, i, a) => a.findIndex(x => x.phone === p.phone) === i);
+    next = todo.slice(0, PER_GROUP); $('xG').hidden = !group;
+    $('xH').textContent = group ? 'Everyone in a group text can see each other’s numbers and replies.' : 'Words in [brackets] are filled in for each person. Tap Text, then hit send in Messages.';
+    $('xG').innerHTML = next.length ? '<b>' + (todo.length > PER_GROUP ? todo.length + ' people to text, up to ' + PER_GROUP + ' in each group' : plural(todo.length, 'person', 'people') + ' to text') + '</b><a class="btn main" id="xGo" href="' + esc(smsMany(next.map(p => p.phone), together($('xM').value))) + '">Start a group text with ' + next.length + '</a><small>' + esc(next.map(p => p.name).join('; ')) + '</small>' : '<b>No one left to text.</b>';
     $('xL').innerHTML = l.map(p => '<li><span><b>' + esc(p.name) + '</b><small>' + (sent[p.id] ? 'Texted ' + esc(when(sent[p.id])) : p.phone ? esc(phoneText(p.phone)) : 'No phone number yet') + '</small></span>' +
-      (p.phone ? '<a class="btn' + (sent[p.id] ? '' : ' main') + '" data-who="' + esc(p.id) + '" href="' + esc(sms(p.phone, words($('xM').value, p))) + '">' + (sent[p.id] ? 'Text again' : 'Text') + '</a>' : '') + '</li>').join('') || '<li>' + KINDS[kind].none + '</li>';
+      (group ? (p.phone && !sent[p.id] ? '<input type="checkbox" data-in="' + esc(p.id) + '"' + (skip.has(p.id) ? '' : ' checked') + ' aria-label="Include ' + esc(p.name) + '" style="width:30px;height:30px;min-height:0;flex:none">' : '') : p.phone ? '<a class="btn' + (sent[p.id] ? '' : ' main') + '" data-who="' + esc(p.id) + '" href="' + esc(sms(p.phone, words($('xM').value, p))) + '">' + (sent[p.id] ? 'Text again' : 'Text') + '</a>' : '') + '</li>').join('') || '<li>' + KINDS[kind].none + '</li>';
   };
   const pick = () => {
-    $('xM').value = msg[kind] ?? KINDS[kind].msg(); $('xNL').hidden = kind === 'ask'; night = '';
-    $('xN').innerHTML = '<option value="">All nights</option>' + [...new Set(KINDS[kind].to().map(p => p.o && p.o.date).filter(Boolean))].sort().map(d => '<option value="' + d + '">' + shortDay(d) + '</option>').join(''); rows();
+    const g = how === 'group' && kind !== 'owe'; $('xWL').hidden = kind === 'owe'; $('xM').value = msg[kind + g] ?? (g && KINDS[kind].all || KINDS[kind].msg)(); $('xNL').hidden = kind === 'ask'; night = '';
+    $('xN').innerHTML = (g ? '' : '<option value="">All nights</option>') + [...new Set(KINDS[kind].to().map(p => p.o && p.o.date).filter(Boolean))].sort().map(d => '<option value="' + d + '">' + shortDay(d) + '</option>').join(''); if (g && kind === 'see') { const v = [...$('xN').options].map(o => o.value); night = $('xN').value = v.includes(show().date) ? show().date : v[0] || ''; } rows();
   };
   $('xK').onchange = () => { kind = $('xK').value; pick(); }; $('xN').onchange = () => { night = $('xN').value; rows(); };
-  $('xM').oninput = () => { msg[kind] = $('xM').value; rows(); };
+  $('xW').onchange = () => { how = $('xW').value; pick(); };
+  $('xM').oninput = () => { msg[kind + (how === 'group' && kind !== 'owe')] = $('xM').value; rows(); };
+  $('xL').onchange = e => { const id = e.target.dataset.in; if (id) { e.target.checked ? skip.delete(id) : skip.add(id); rows(); } };
+  $('xG').onclick = e => {
+    if (!e.target.closest('#xGo')) return;
+    const list = next, k = kind, at = new Date().toISOString(), outing = S.id;
+    setTimeout(async () => {
+      list.forEach(p => S.d.texts.push({ outing, kind: k, who: p.id, at })); rows();
+      try { for (const p of list) await api('texted', { outing, kind: k, who: p.id }, S.pass, true); } catch (x) { toast('Could not save who you texted. ' + x.message); }
+    }, 300);
+  };
   $('xL').onclick = e => { const a = e.target.closest('a'); if (a) { const who = a.dataset.who, k = kind; setTimeout(() => { S.d.texts.push({ outing: S.id, kind: k, who, at: new Date().toISOString() }); rows(); run('texted', { outing: S.id, kind: k, who }).then(() => $('xL') && rows()).catch(x => toast(x.message)); }, 300); } };
   pick();
 };
