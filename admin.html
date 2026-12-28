@@ -194,7 +194,10 @@ function list() {
       (yes && owed(o) ? '<label class="paid"><input type="checkbox" data-pay="' + esc(o.id) + '"' + (x <= 0 ? ' checked' : '') + ' aria-label="Paid, ' + esc(full(o)) + '"><span class="' + (x > 0 ? 'owes' : 'ok') + '">' + (x > 0 ? 'Owes ' + money(x) : x < 0 ? money(-x) + ' extra' : 'Paid ' + money(o.paid)) + '</span></label>' : yes ? '<span class="paid ok">Free</span>' : '') + '</li>';
   }).join('') + rest || '<li class="empty">' + (q ? 'No one by that name.' : mine().length ? 'No one here.' : 'No answers yet. Tap Share to send out the link.') + '</li>');
 }
-const invite = () => { const o = show(), n = showName(o); return "Rattlin' D" + (n ? ' "' + n + '"' : '') + ' is ' + longDay(o.date) + '! Dinner is at ' + clock(o.dinner) + ', show at ' + clock(o.show) + '. Tickets are ' + money(o.price) + '. Tell me if you want to come and pick your dinners here: ' + guestUrl; };
+// "this Saturday" when the answer-by date is within a week (or blank), otherwise the full date.
+const byWhen = d => { if (!d) return 'this Saturday'; const n = Math.round((toDate(d) - toDate(toDay(new Date()))) / 864e5); return n >= 0 && n < 7 ? 'this ' + toDate(d).toLocaleDateString('en-US', { weekday: 'long' }) : longDay(d); };
+const invite = () => { const o = show(), n = showName(o); return ['Holy Cow!', "Tickets for Rattlin' D" + (n ? ' "' + n + '"' : '') + ' are upon us! I need to let Drew know our ticket order by ' + byWhen(o.deadline) + '!', 'We are going ' + longDay(o.date) + '!',
+  'Dinner is at ' + clock(o.dinner) + ', show at ' + clock(o.show) + '.', 'Tickets are ' + money(o.price) + '.', "Hopefully this makes it super easy to let me know if you're coming, and what your dinner orders are: " + guestUrl].join('\n'); };
 
 $('chips').onclick = e => { const b = e.target.closest('button'); if (b) { S.filter = b.dataset.f; const x = $('chips').scrollLeft; draw(); $('chips').scrollLeft = x; } };
 $('nights').onclick = e => { const b = e.target.closest('button'); if (b) { S.night = b.dataset.d; draw(); } };
@@ -332,9 +335,9 @@ function person_(o) { return { id: o.id, name: full(o), phone: o.phone, o }; }
 // Someone added to a friend's order gets directions, never the friend's private order link.
 const words = (t, p) => { const o = p.o, own = o && (p.p || mineOnly(o)); return t.split('[link]').join(p.p ? maps() : guestUrl + (o ? '#r=' + o.token : '')).split('[booth]').join(o ? booth(show(), (p.p || o).last) : '').split('[night]').join(o ? longDay(o.date) : longDay(show().date)).split('[owes]').join(o ? money(Math.max(0, left(o))) : '').split('[order]').join(o ? plural(meals(own), 'ticket') + ' (' + mealText(own) + ')' : ''); };
 $('text').onclick = () => {
-  let kind = 'ask', night = '', how = 'group', next = []; const msg = {}, skip = new Set();
+  let kind = 'ask', night = '', how = 'group', next = []; const skip = new Set(), saved = () => 'rd-msg-' + S.id + '-' + kind + (how === 'group' && kind !== 'owe' ? '-group' : '');
   open_('<h2>Text people</h2><div class="body"><label>What’s it about?<select id="xK">' + Object.entries(KINDS).map(([k, v]) => '<option value="' + k + '">' + v.name + ' (' + v.to().length + ')</option>').join('') + '</select></label><label id="xWL">How?<select id="xW"><option value="group">Group text</option><option value="one">One person at a time</option></select></label><label id="xNL">Which night?<select id="xN"></select></label>' +
-    '<label>Message<textarea id="xM" rows="6"></textarea></label><small><span id="xH"></span></small><div class="box" id="xG"></div><ul class="tx" id="xL"></ul><button type="button" data-x>Done</button></div>', 'Text people');
+    '<label>Message<textarea id="xM" rows="10"></textarea></label><small>Changes you make here are remembered on this device. <button type="button" class="plain" id="xR" style="min-height:0;padding:0;font-size:14px">Go back to the original</button></small><small><span id="xH"></span></small><div class="box" id="xG"></div><ul class="tx" id="xL"></ul><button type="button" data-x>Done</button></div>', 'Text people');
   const together = t => t.split('[link]').join(guestUrl).split('[directions]').join(maps()).split('[night]').join(longDay(night || show().date));
   const rows = () => {
     const sent = {}; S.d.texts.forEach(t => { if (t.outing === S.id && t.kind === kind) sent[t.who] = t.at; });
@@ -347,12 +350,13 @@ $('text').onclick = () => {
       (group ? (p.phone && !sent[p.id] ? '<input type="checkbox" data-in="' + esc(p.id) + '"' + (skip.has(p.id) ? '' : ' checked') + ' aria-label="Include ' + esc(p.name) + '" style="width:30px;height:30px;min-height:0;flex:none">' : '') : p.phone ? '<a class="btn' + (sent[p.id] ? '' : ' main') + '" data-who="' + esc(p.id) + '" href="' + esc(sms(p.phone, words($('xM').value, p))) + '">' + (sent[p.id] ? 'Text again' : 'Text') + '</a>' : '') + '</li>').join('') || '<li>' + KINDS[kind].none + '</li>';
   };
   const pick = () => {
-    const g = how === 'group' && kind !== 'owe'; $('xWL').hidden = kind === 'owe'; $('xM').value = msg[kind + g] ?? (g && KINDS[kind].all || KINDS[kind].msg)(); $('xNL').hidden = kind === 'ask'; night = '';
+    const g = how === 'group' && kind !== 'owe'; $('xWL').hidden = kind === 'owe'; $('xM').value = store.get(saved()) || (g && KINDS[kind].all || KINDS[kind].msg)(); $('xNL').hidden = kind === 'ask'; night = '';
     $('xN').innerHTML = (g ? '' : '<option value="">All nights</option>') + [...new Set(KINDS[kind].to().map(p => p.o && p.o.date).filter(Boolean))].sort().map(d => '<option value="' + d + '">' + shortDay(d) + '</option>').join(''); if (g && kind === 'see') { const v = [...$('xN').options].map(o => o.value); night = $('xN').value = v.includes(show().date) ? show().date : v[0] || ''; } rows();
   };
   $('xK').onchange = () => { kind = $('xK').value; pick(); }; $('xN').onchange = () => { night = $('xN').value; rows(); };
   $('xW').onchange = () => { how = $('xW').value; pick(); };
-  $('xM').oninput = () => { msg[kind + (how === 'group' && kind !== 'owe')] = $('xM').value; rows(); };
+  $('xM').oninput = () => { store.set(saved(), $('xM').value); rows(); };
+  $('xR').onclick = () => { store.set(saved(), ''); pick(); };
   $('xL').onchange = e => { const id = e.target.dataset.in; if (id) { e.target.checked ? skip.delete(id) : skip.add(id); rows(); } };
   $('xG').onclick = e => {
     if (!e.target.closest('#xGo')) return;
