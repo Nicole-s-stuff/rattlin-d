@@ -36,6 +36,7 @@
 .find{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:6px}
 #list{list-style:none;margin:0;padding:0 0 110px}
 #list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border-bottom:2px solid var(--line);padding-block:10px}
+#list .ord{grid-template-columns:minmax(0,1fr) auto auto}.pen{width:44px;min-height:44px;padding:0;border-color:transparent;background:none}
 #list .open{border:0;background:none;text-align:start;display:block;padding:0;color:var(--ink);font-weight:400;width:100%}
 #list .open b{font-size:19px;display:block}
 #list .open span{display:block;font-size:16px;color:var(--soft)}
@@ -188,10 +189,10 @@ function list() {
   }
   $('list').innerHTML = top + (l.map(o => {
     const yes = o.going === 'yes', x = left(o);
-    return '<li><button type="button" class="open" data-o="' + esc(o.id) + '"><b>' + esc(full(o)) + '</b>' + (yes ? '<span>' + esc(shortDay(o.date) || 'No night picked') + (o.date === show().date ? '' : ' (different night)') + '</span><span>' + plural(o.tickets, 'ticket') + ': ' + mealText(o) + (o.free ? ', ' + o.free + ' free' : '') + '</span>' + party(o).map(p => '<span>Under ' + esc(fullName(p)) + ': ' + mealText(p) + '</span>').join('') : '<span>Not going</span>') +
+    return '<li class="ord"><button type="button" class="open" data-o="' + esc(o.id) + '"><b>' + esc(full(o)) + '</b>' + (yes ? '<span>' + esc(shortDay(o.date) || 'No night picked') + (o.date === show().date ? '' : ' (different night)') + '</span><span>' + plural(o.tickets, 'ticket') + ': ' + mealText(o) + (o.free ? ', ' + o.free + ' free' : '') + '</span>' + party(o).map(p => '<span>Under ' + esc(fullName(p)) + ': ' + mealText(p) + '</span>').join('') : '<span>Not going</span>') +
       (tapped(o) ? '<span class="tag">Opened Venmo ' + esc(when(o.venmoTap)) + '</span>' : '') + (o.note ? '<span class="tag">“' + esc(o.note) + '”</span>' : '') + (o.adminNote ? '<span>' + esc(o.adminNote) + '</span>' : '') +
       (o.source === 'form' && same[o.phone] > 1 ? '<span class="tag">Same phone as another order</span>' : '') + '</button>' +
-      (yes && owed(o) ? '<label class="paid"><input type="checkbox" data-pay="' + esc(o.id) + '"' + (x <= 0 ? ' checked' : '') + ' aria-label="Paid, ' + esc(full(o)) + '"><span class="' + (x > 0 ? 'owes' : 'ok') + '">' + (x > 0 ? 'Owes ' + money(x) : x < 0 ? money(-x) + ' extra' : 'Paid ' + money(o.paid)) + '</span></label>' : yes ? '<span class="paid ok">Free</span>' : '') + '</li>';
+      (yes && owed(o) ? '<label class="paid"><input type="checkbox" data-pay="' + esc(o.id) + '"' + (x <= 0 ? ' checked' : '') + ' aria-label="Paid, ' + esc(full(o)) + '"><span class="' + (x > 0 ? 'owes' : 'ok') + '">' + (x > 0 ? 'Owes ' + money(x) : x < 0 ? money(-x) + ' extra' : 'Paid ' + money(o.paid)) + '</span></label>' : yes ? '<span class="paid ok">Free</span>' : '<span></span>') + '<button type="button" class="pen" data-o="' + esc(o.id) + '" aria-label="Edit order for ' + esc(full(o)) + '"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M13 7l4 4"/></svg></button></li>';
   }).join('') + rest || '<li class="empty">' + (q ? 'No one by that name.' : mine().length ? 'No one here.' : 'No answers yet. Tap Share to send out the link.') + '</li>');
 }
 // "this Saturday" when the answer-by date is within a week (or blank), otherwise the full date.
