@@ -19,8 +19,7 @@
 .show address{font-style:normal;margin-bottom:16px}
 .show .btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .show .btn,.show button{border-color:#fff;background:#fff;padding-inline:10px}
-#cals{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#cals>*{background:none;color:#fff}
+#cals{text-align:center}#cals div{display:grid;gap:10px;margin-top:14px}#cals .btn,#cals button{width:100%;min-height:56px;font-size:19px}
 form section{padding-block:26px;border-bottom:2px solid var(--line)}
 form h2{margin-bottom:12px}
 .pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -63,8 +62,7 @@ form h2{margin-bottom:12px}
   <address><b id="place"></b><br><span id="address"></span></address>
   <div class="btns">
     <a class="btn" id="dir" target="_blank" rel="noopener">Get directions</a>
-    <button type="button" id="calBtn" aria-expanded="false" aria-controls="cals">Add to calendar</button>
-    <div id="cals" hidden><a class="btn" id="gcal" target="_blank" rel="noopener">Google</a><button type="button" id="ics">Apple or Outlook</button></div>
+    <button type="button" id="calBtn">Add to calendar</button>
   </div>
 </div></div>
 <p class="wrap" id="msg" role="status">Getting the show details…</p>
@@ -123,6 +121,7 @@ form h2{margin-bottom:12px}
 </main>
 
 <dialog id="oops" role="alertdialog" aria-labelledby="oopsH" aria-describedby="err"><h2 id="oopsH">Almost there!</h2><p id="err"></p><div id="oopsFix"></div><div style="margin-top:10px"><button type="button" class="main" id="oopsOk">OK, I’ll fix it</button></div></dialog>
+<dialog id="cals" aria-labelledby="calsH"><h2 id="calsH">Add to which calendar?</h2><p id="calsP"></p><div><a class="btn main" id="ics">iPhone or Mac calendar</a><a class="btn main" id="gcal" target="_blank" rel="noopener">Google Calendar</a><a class="btn main" id="ics2">Outlook or another calendar</a><button type="button" id="calsX">Close</button></div></dialog>
 <dialog id="calDlg" aria-label="Pick a different night"><h2>Pick your night</h2><p id="calHelp" style="margin:4px 0 12px"></p><div id="cal"></div>
   <button type="button" id="calClose" style="width:100%;margin-top:14px">Close</button></dialog>
 
@@ -162,8 +161,18 @@ function event_(day) {
   if (r && r.going === 'yes') about += ' You ordered ' + plural(r.tickets, 'ticket') + ': ' + mealText(r) + '. At the box office, say ' + booth(o, r.last);
   return { day, from: o.dinner || '18:00', to: o.end || '21:00', name: "Rattlin' D: " + (showName(o) || 'dinner and show'), about, where: o.place + ', ' + o.address };
 }
-$('calBtn').onclick = () => { const h = $('cals').hidden = !$('cals').hidden; $('calBtn').setAttribute('aria-expanded', !h); };
-$('ics').onclick = () => {
+$('calBtn').onclick = () => { $('calsP').textContent = longDay(S.order && S.order.date || S.outing.date); $('cals').showModal(); };
+$('calsX').onclick = $('gcal').onclick = () => $('cals').close();
+// Phones open a real calendar file far more reliably than one made on the spot, so the site keeps one for each likely night (the cal folder).
+// It only fits the usual times and place. Anything else gets a file made here.
+const usual = o => o.dinner === '18:00' && o.show === '19:00' && (o.end || '21:00') === '21:00' && /505 Hope Circle/i.test(o.address);
+$('ics').onclick = $('ics2').onclick = async e => {
+  e.preventDefault(); const o = S.outing, day = S.order && S.order.date || o.date, file = 'cal/' + day + '.ics';
+  let ready = false; if (usual(o)) ready = await fetch(file, { method: 'HEAD' }).then(r => r.ok, () => false);
+  $('cals').close();
+  if (ready) location.href = file; else makeIcs();
+};
+function makeIcs() {
   const c = event_(S.order && S.order.date || S.outing.date), t = x => c.day.replace(/-/g, '') + 'T' + x.replace(':', '') + '00', e = s => s.replace(/([\\,;])/g, '\\$1');
   const zone = ['BEGIN:VTIMEZONE', 'TZID:America/Denver', 'BEGIN:DAYLIGHT', 'TZOFFSETFROM:-0700', 'TZOFFSETTO:-0600', 'TZNAME:MDT', 'DTSTART:20070311T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU', 'END:DAYLIGHT',
     'BEGIN:STANDARD', 'TZOFFSETFROM:-0600', 'TZOFFSETTO:-0700', 'TZNAME:MST', 'DTSTART:20071104T020000', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU', 'END:STANDARD', 'END:VTIMEZONE'];
@@ -171,7 +180,7 @@ $('ics').onclick = () => {
     'DTSTART;TZID=America/Denver:' + t(c.from), 'DTEND;TZID=America/Denver:' + t(c.to), 'SUMMARY:' + e(c.name), 'LOCATION:' + e(c.where), 'DESCRIPTION:' + e(c.about), 'END:VEVENT', 'END:VCALENDAR'];
   const a = document.createElement('a'), u = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
   a.href = u; a.download = 'rattlin-d.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
-};
+}
 
 /* the form */
 document.querySelectorAll('.step').forEach(s => {
