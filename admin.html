@@ -197,7 +197,7 @@ function list() {
 // "this Saturday" when the answer-by date is within a week (or blank), otherwise the full date.
 const byWhen = d => { if (!d) return 'this Saturday'; const n = Math.round((toDate(d) - toDate(toDay(new Date()))) / 864e5); return n >= 0 && n < 7 ? 'this ' + toDate(d).toLocaleDateString('en-US', { weekday: 'long' }) : longDay(d); };
 const invite = () => { const o = show(), n = showName(o); return ['Holy Cow!', "Tickets for Rattlin' D" + (n ? ' "' + n + '"' : '') + ' are upon us! I need to let Drew know our ticket order by ' + byWhen(o.deadline) + '!', 'We are going ' + longDay(o.date) + '!',
-  'Dinner is at ' + clock(o.dinner) + ', show at ' + clock(o.show) + '.', 'Tickets are ' + money(o.price) + '.', "Hopefully this makes it super easy to let me know if you're coming, and what your dinner orders are: " + guestUrl].join('\n'); };
+  'Dinner is at ' + clock(o.dinner) + ', show at ' + clock(o.show) + '.', 'Tickets are ' + money(o.price) + '.', "This link will make it super easy to let me know if you're coming, and what your dinner orders are: " + guestUrl].join('\n'); };
 
 $('chips').onclick = e => { const b = e.target.closest('button'); if (b) { S.filter = b.dataset.f; const x = $('chips').scrollLeft; draw(); $('chips').scrollLeft = x; } };
 $('nights').onclick = e => { const b = e.target.closest('button'); if (b) { S.night = b.dataset.d; draw(); } };
@@ -320,7 +320,7 @@ $('share').onclick = () => {
 };
 
 /* texting, one tap per person, from Nicole's own phone */
-const PER_GROUP = 10; // bigger group texts often fail on some phone carriers
+const PER_GROUP = 20; // the most Nicole's iPhone can text at once
 const smsMany = (phones, body) => (/iPhone|iPad|Macintosh/.test(navigator.userAgent) ? 'sms:/open?addresses=' + phones.join(',') + '&body=' : 'sms:' + phones.join(',') + '?body=') + encodeURIComponent(body);
 const KINDS = {
   ask: { name: 'Do you want tickets?', to: () => quiet().filter(p => !p.mason).map(p => ({ id: p.id, name: full(p), phone: p.phone })), none: 'Everyone has answered.', msg: () => invite().replace(guestUrl, '[link]') },
