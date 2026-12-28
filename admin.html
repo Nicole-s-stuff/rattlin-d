@@ -87,7 +87,7 @@ dialog h2{margin-bottom:12px}summary{font-weight:600;min-height:44px;align-conte
 <dialog id="dlg"><div id="dlgIn"></div></dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=2"></script><script src="shared.js?v=5"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=6"></script>
 <script>
 {
 const S = { d: { outings: [], people: [], orders: [], texts: [] }, id: '', filter: 'all', night: '', pass: store.get('rd-pass'), seq: 0, shown: new Set() };
@@ -298,7 +298,7 @@ function outingForm(o) {
     (o && mine().some(x => x.date === o.date) ? '<label class="row" id="mvL" hidden style="justify-content:flex-start"><input type="checkbox" id="mv" checked style="width:28px;height:28px;min-height:0;margin:0"><span>Move everyone on the old main date too</span></label>' : '') +
     '<div class="two">' + F('oA', 'Dinner', n.dinner, 'type="time"') + F('oB', 'Show', n.show, 'type="time"') + F('oC', 'Ends about', n.end, 'type="time"') + F('oP', 'Ticket price', n.price, 'type="number" inputmode="decimal" min="0" step="0.01"') + '</div>' +
     '<div class="box"><b>Other nights people can pick</b><small>Tap each night there’s a show. If you leave this empty, they can pick any date.</small><button type="button" id="oS"></button><div id="oCal" hidden></div></div>' +
-    F('oL', 'Please answer by <small>Optional</small>', n.deadline, 'type="date"') + '<label>Message on the order page <small>Optional. Shows in the red box, under Get directions.</small><textarea id="oM" rows="2" maxlength="500">' + esc(n.note) + '</textarea></label>' +
+    F('oL', 'Please answer by <small>Optional</small>', n.deadline, 'type="date"') + '<label>Message on the order page <small>Optional. Shows at the top, under the name of the show.</small><textarea id="oM" rows="2" maxlength="500">' + esc(noteText(n)) + '</textarea></label>' +
     F('oW', 'Place', n.place) + F('oX', 'Address', n.address) + F('oV', 'Venmo name', n.venmo, 'autocapitalize="off"') + F('oK', 'Your group’s name at the box office <small>Just the name, like Kimzey</small>', n.booth || 'Kimzey') +
     '<label>Orders are<select id="oO"><option value="open">Open: people can order</option><option value="closed">Closed</option></select></label>' + foot('Save') + '</form>', 'Show details');
   $('oT').value = n.theme; $('oO').value = n.status;

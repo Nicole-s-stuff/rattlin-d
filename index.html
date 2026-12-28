@@ -10,7 +10,7 @@
 <style>
 .wrap{max-width:600px;margin:auto;padding-inline:18px}
 .logo{display:block;width:min(420px,calc(100% - 64px));height:auto;margin:auto;padding-block:14px 12px}
-#hello{text-align:center;font-size:18px;font-weight:500;max-width:30em;margin:auto;padding-bottom:22px;text-wrap:balance}
+#hello{white-space:pre-line;text-align:center;font-size:18px;font-weight:500;max-width:30em;margin:auto;padding-bottom:22px;text-wrap:balance}
 .show{background:var(--band);color:#fff;padding-block:24px 26px}
 .show h2{font-size:clamp(36px,10vw,52px);color:#fff}
 .top h1{text-align:center;font-size:clamp(34px,10vw,50px);color:var(--wine);padding-bottom:18px;text-wrap:balance}
@@ -19,7 +19,6 @@
 .show address{font-style:normal;margin-bottom:16px}
 .show .btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .show .btn,.show button{border-color:#fff;background:#fff;padding-inline:10px}
-.show .note{margin-top:16px;white-space:pre-wrap}
 #cals{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #cals>*{background:none;color:#fff}
 form section{padding-block:26px;border-bottom:2px solid var(--line)}
@@ -37,6 +36,7 @@ form h2{margin-bottom:12px}
 .fix p{font-weight:600}.fix div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .say{margin-block:14px}.stub .who2{border-top:2px solid var(--line);padding:12px 18px}.who2 p+p{margin-top:6px}
 .good{margin-top:10px;color:var(--ok);font-weight:600}
+.offL{display:flex;align-items:center;gap:12px;font-weight:500;min-height:44px;margin-bottom:12px}.offL input{width:28px;height:28px;min-height:0;margin:0;flex:none;accent-color:var(--wine)}
 .who{display:grid;gap:14px}
 .sum{background:var(--sand);padding-block:22px 34px}
 .sum .row{font-size:22px}.sum .row b{font:900 46px/1 'Londrina Solid',Impact,sans-serif;color:var(--wine)}
@@ -55,7 +55,7 @@ form h2{margin-bottom:12px}
 </style></head>
 <body>
 <header class="top"><div class="deco" id="deco" aria-hidden="true"></div><div class="wrap"><img class="logo" src="logo.webp" width="760" height="266" alt="Rattlin' D Playhouse"><h1 id="title" hidden></h1></div></header>
-<div class="wrap"><p id="hello" hidden>The Kimzeys are starting to gather ticket orders. So let them know if you’re coming, and how many tickets you need!</p></div>
+<div class="wrap"><p id="hello" hidden></p></div>
 <div class="show" id="show" hidden><div class="wrap">
   <h2 id="date"></h2>
   <div class="times"><div>Dinner<b id="dinner"></b></div><div>Show<b id="showAt"></b></div><div>Tickets<b id="price"></b></div></div>
@@ -65,7 +65,6 @@ form h2{margin-bottom:12px}
     <button type="button" id="calBtn" aria-expanded="false" aria-controls="cals">Add to calendar</button>
     <div id="cals" hidden><a class="btn" id="gcal" target="_blank" rel="noopener">Google</a><button type="button" id="ics">Apple or Outlook</button></div>
   </div>
-  <p class="note" id="note" hidden></p>
 </div></div>
 <p class="wrap" id="msg" role="status">Getting the show details…</p>
 
@@ -94,9 +93,10 @@ form h2{margin-bottom:12px}
         <div id="check" aria-live="polite"></div>
       </section>
     </div>
-    <section id="whoBox" hidden><h2>Who are you?</h2><div class="who">
+    <section id="whoBox" hidden><h2>Who are you?</h2><p id="noP" style="margin-bottom:12px" hidden>Please let me know your name so I won’t bug you about this show again.</p>
+      <label class="offL" id="offL" hidden><input type="checkbox" id="off"><span>Don’t worry about letting me know about future shows.</span></label><div class="who">
       <div class="ac"><label>Last name<input id="last" autocomplete="off" maxlength="40"></label></div><p class="why" id="why" role="status" hidden></p><label>First name<input id="first" autocomplete="given-name" maxlength="40"></label>
-      <label>Cell phone<input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
+      <label>Cell phone <small id="phOpt" hidden>Optional</small><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
       <label>Anything Nicole should know? <small>Optional</small><textarea id="gnote" rows="2" maxlength="400"></textarea></label>
         <button type="button" id="others" hidden>I’m ordering for someone else too</button></div>
     </section>
@@ -129,7 +129,7 @@ form h2{margin-bottom:12px}
 <dialog id="calDlg" aria-label="Pick a different night"><h2>Pick your night</h2><p id="calHelp" style="margin:4px 0 12px"></p><div id="cal"></div>
   <button type="button" id="calClose" style="width:100%;margin-top:14px">Close</button></dialog>
 
-<script src="config.js?v=2"></script><script src="shared.js?v=5"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=6"></script>
 <script>
 {
 const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0, ravioli: 0 }, other: '', party: [], names: null, v: 1, need: '' };
@@ -152,11 +152,10 @@ function details() {
   $('place').textContent = o.place; $('address').textContent = o.address;
   const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent), to = encodeURIComponent(o.address);
   $('dir').href = apple ? 'https://maps.apple.com/?daddr=' + to : 'https://www.google.com/maps/dir/?api=1&destination=' + to;
-  $('note').textContent = o.note; $('note').hidden = !o.note;
   const c = event_(day), flat = t => day.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
   $('gcal').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=America/Denver&dates=' + flat(c.from) + '/' + flat(c.to) +
     '&text=' + encodeURIComponent(c.name) + '&details=' + encodeURIComponent(c.about) + '&location=' + encodeURIComponent(c.where);
-  $('hello').hidden = !!S.order;
+  $('hello').textContent = noteText(o); $('hello').hidden = !!S.order || !o.note;
   $('show').hidden = false;
 }
 function event_(day) {
@@ -187,6 +186,7 @@ document.querySelectorAll('.step').forEach(s => {
 function draw() {
   const go = $('goYes').checked ? 'yes' : $('goNo').checked ? 'no' : '', n = S.n;
   $('yes').hidden = go !== 'yes'; $('whoBox').hidden = $('sum').hidden = !go; $('totRow').hidden = go !== 'yes';
+  $('noP').hidden = $('phOpt').hidden = go !== 'no'; $('offL').hidden = go !== 'no' || S.v < 4;
   Object.keys(n).forEach(k => $('n-' + k).textContent = n[k]);
   $('dinHelp').textContent = n.tickets === 1 ? 'Pick a dinner for your ticket.' : 'Pick ' + n.tickets + ' dinners, one for each ticket.';
   $('mainDay').textContent = shortDay(main());
@@ -258,7 +258,8 @@ $('form').onsubmit = async e => {
   if (going === 'yes' && meals(S.n) !== S.n.tickets) { bad('Your dinners don’t match your tickets yet. Fix that above, then send.'); return $('check').scrollIntoView({ block: 'center' }); }
   if (!$('last').value.trim()) return bad('Please add your last name.', $('last'));
   if (!$('first').value.trim()) return bad('Please add your first name.', $('first'));
-  if ($('phone').value.replace(/\D/g, '').length < 10) return bad('Please add your cell phone number with the area code.', $('phone'));
+  const digits = $('phone').value.replace(/\D/g, '').length;
+  if (going === 'yes' ? digits < 10 : digits && digits < 10) return bad('Please add your cell phone number with the area code.', $('phone'));
   $('send').disabled = true;
   await lookMe();
   const coming = S.party.filter(p => !p.off), naming = going === 'yes' && coming.length > 0 && $('pYes').checked && !$('partyBox').hidden, wrong = naming && await S.names.problem();
@@ -266,8 +267,8 @@ $('form').onsubmit = async e => {
   if (wrong) { bad(wrong); return $('names').scrollIntoView({ block: 'nearest' }); }
   $('send').disabled = true; $('send').textContent = 'Sending…';
   try {
-    S.order = await api('submit', { token: S.order && S.order.token, going, date: night(), ...S.n, party: naming ? coming.map(({ was, need, off, ...p }) => p) : [], first: $('first').value, last: $('last').value, phone: $('phone').value, note: $('gnote').value });
-    store.set('rd-order', S.order.token); seen = {}; done();
+    S.order = await api('submit', { token: S.order && S.order.token, going, off: going === 'no' && $('off').checked, date: night(), ...S.n, party: naming ? coming.map(({ was, need, off, ...p }) => p) : [], first: $('first').value, last: $('last').value, phone: $('phone').value, note: $('gnote').value });
+    S.off = going === 'no' && $('off').checked; store.set('rd-order', S.order.token); seen = {}; done();
   } catch (x) { if (x.code === 'first') { seen = {}; lookMe(); } bad(x.message); }
   $('send').disabled = false; draw();
 };
@@ -283,7 +284,7 @@ function done() {
   const o = S.order, p = S.outing, yes = o.going === 'yes', total = due(o, p.price), left = total - o.paid;
   $('form').hidden = true; $('done').hidden = false; $('msg').hidden = true; details();
   $('doneH').textContent = yes ? 'You’re on the list!' : 'Thanks for letting us know!';
-  $('doneP').textContent = yes ? (left > 0 ? 'Nicole has your order. The last step is paying.' : 'Nicole has your order.') : 'We’ll miss you. If plans change, you can change your answer below.';
+  $('doneP').textContent = yes ? (left > 0 ? 'Nicole has your order. The last step is paying.' : 'Nicole has your order.') : S.off ? 'We’ll miss you! You’re off the list, so you won’t hear about future shows.' : 'We’ll miss you. If plans change, you can change your answer below.';
   $('stub').hidden = !yes;
   $('stub').innerHTML = '<dl>' + [['Night', longDay(o.date)], ['Tickets', o.tickets + (o.free ? ' (' + o.free + ' free)' : '')], ...MEALS.filter(([k]) => o[k]).map(([k, , N]) => [N, o[k]]), ...(o.paid ? [['Total', money(total)], ['Paid', money(o.paid)]] : [])]
     .map(r => '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl>' + who2(o) + '<div class="tot"><span>' + (left > 0 ? 'You owe' : 'All paid, thank you') + '</span><b>' + money(Math.max(0, left)) + '</b></div>';

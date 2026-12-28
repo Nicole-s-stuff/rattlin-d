@@ -61,8 +61,8 @@ function guest_(token) {
   const outings = read_('Outings');
   const open = outings.find(o => o.status === 'open');
   // A returning guest sees their own order until a new show opens.
-  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order), v: 3 };
-  return { v: 3, outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
+  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order), v: 4 };
+  return { v: 4, outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
 }
 
 function forGuest_(o) {
@@ -97,14 +97,31 @@ function submit_(a) {
   } else { o.tickets = 0; MEALS.forEach(k => o[k] = 0); o.date = o.party = ''; }
   const now = new Date().toISOString();
   o.updated = now;
-  if (old) { Object.assign(old, o); write_('Orders', old); keepParty_(o.party); return forGuest_(old); }
+  if (old) {
+    Object.assign(old, o);
+    if (old.adminNote === OFF || old.adminNote === OFF_ASK) old.adminNote = '';
+    if (a.off && o.going === 'no') takeOff_(old);
+    write_('Orders', old); keepParty_(o.party); return forGuest_(old);
+  }
   const row = Object.assign({ id: id_(), token: Utilities.getUuid().replace(/-/g, ''), outing: outing.id, created: now, free: 0, paid: 0, source: 'form' }, o);
   row.person = match_(row);
+  if (a.off && row.going === 'no') { takeOff_(row); write_('Orders', row); return forGuest_(row); }
   const who = row.person && read_('People').find(p => p.id === row.person);
   if (who && (!who.phone || !who.first)) { who.phone = who.phone || row.phone; who.first = who.first || row.first; write_('People', who); }
   write_('Orders', row);
   keepParty_(row.party);
   return forGuest_(row);
+}
+
+const OFF = 'Asked not to hear about future shows. Taken off your list.';
+const OFF_ASK = 'Asked not to hear about future shows, but the app could not tell who they are on your list. Remove them under My list.';
+
+/** They asked not to hear about future shows: remove them from the list. The answer itself stays, so Nicole can see who it was. */
+function takeOff_(o) {
+  const id = o.person || match_(o);
+  if (id && read_('People').some(p => p.id === id)) { remove_('People', id); o.adminNote = OFF; }
+  else o.adminNote = read_('People').some(p => plain_(p.last) === plain_(o.last)) ? OFF_ASK : OFF;
+  o.person = '';
 }
 
 /** Checks the names someone added for the rest of their tickets. Each name takes some of the order's dinners. */
@@ -127,8 +144,9 @@ function party_(list, o) {
 /** People added with a phone number join the list, so they hear about the next show too. */
 function keepParty_(party) {
   if (!party) return;
+  const off = read_('Orders').filter(o => o.adminNote === OFF && o.phone).map(o => o.phone);
   JSON.parse(party).forEach(p => {
-    if (!p.phone) return;
+    if (!p.phone || off.indexOf(p.phone) >= 0) return;
     const id = match_(p), known = id && read_('People').find(x => x.id === id);
     if (known) { if (!known.phone) { known.phone = p.phone; write_('People', known); } return; }
     write_('People', { id: id_(), last: p.last, first: p.first, phone: p.phone });

@@ -152,6 +152,8 @@ function calendar(box, start, opts) {
   draw();
 }
 
+// The message from Details, shown at the top of the order page.
+const noteText = o => (o.note || '').replace(/^I need to get ticket orders/, 'The Kimzeys need to get ticket orders');
 const showName = o => o ? (o.theme === 'christmas' ? o.titleChristmas : o.titleValentine) : '';
 // Hearts scattered at the edges for Valentine's, a string of lights for Christmas.
 function dress(theme, box) {
