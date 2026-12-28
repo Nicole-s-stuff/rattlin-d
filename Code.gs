@@ -8,12 +8,14 @@
  * then open the admin page and choose a new one. No orders are lost.
  */
 const TABS = {
-  Outings: ['id', 'theme', 'titleValentine', 'titleChristmas', 'status', 'date', 'dinner', 'show', 'end', 'price', 'nights', 'deadline', 'note', 'place', 'address', 'venmo'],
+  Outings: ['id', 'theme', 'titleValentine', 'titleChristmas', 'status', 'date', 'dinner', 'show', 'end', 'price', 'nights', 'deadline', 'note', 'place', 'address', 'venmo', 'booth'],
   People: ['id', 'last', 'first', 'phone', 'mason'],
-  Orders: ['id', 'token', 'outing', 'created', 'updated', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'chicken', 'prime', 'free', 'paid', 'venmoTap', 'note', 'adminNote', 'person', 'source'],
+  Orders: ['id', 'token', 'outing', 'created', 'updated', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'chicken', 'prime', 'ravioli', 'free', 'paid', 'venmoTap', 'note', 'adminNote', 'person', 'source', 'party'],
   Texts: ['id', 'outing', 'kind', 'who', 'at']
 };
-const NUMBERS = ['price', 'tickets', 'chicken', 'prime', 'free', 'paid'];
+const MEALS = ['chicken', 'prime', 'ravioli'];
+const NUMBERS = ['price', 'tickets', 'free', 'paid'].concat(MEALS);
+const total_ = o => MEALS.reduce((n, k) => n + (o[k] || 0), 0);
 
 function resetPasscode() { props_().deleteProperty('PASS'); }
 
@@ -63,7 +65,7 @@ function guest_(token) {
 
 function forGuest_(o) {
   const r = {};
-  ['token', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'chicken', 'prime', 'free', 'paid', 'venmoTap', 'note'].forEach(k => r[k] = o[k]);
+  ['token', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'free', 'paid', 'venmoTap', 'note', 'party'].concat(MEALS).forEach(k => r[k] = o[k]);
   return r;
 }
 
@@ -77,23 +79,52 @@ function submit_(a) {
   const o = { last: text_(a.last, 40), first: text_(a.first, 40), phone: phone_(a.phone), note: text_(a.note, 400), going: a.going === 'yes' ? 'yes' : 'no' };
   if (!o.last || !o.first) fail_('Please add your first and last name.');
   if (o.going === 'yes') {
-    o.tickets = count_(a.tickets); o.chicken = count_(a.chicken); o.prime = count_(a.prime);
+    o.tickets = count_(a.tickets); MEALS.forEach(k => o[k] = count_(a[k]));
     if (o.tickets < 1) fail_('Please choose how many tickets you want.');
-    if (o.chicken + o.prime !== o.tickets) fail_('The number of dinners needs to match the number of tickets.');
+    if (total_(o) !== o.tickets) fail_('The number of dinners needs to match the number of tickets.');
     o.date = day_(a.date);
     const nights = String(outing.nights || '').split(',').filter(String);
     const keeps = old && old.date === o.date;
     if (!o.date || (!keeps && o.date !== outing.date && nights.length && nights.indexOf(o.date) < 0)) fail_('Please pick one of the show nights.');
-  } else { o.tickets = o.chicken = o.prime = 0; o.date = ''; }
+    o.party = party_(a.party, o);
+  } else { o.tickets = 0; MEALS.forEach(k => o[k] = 0); o.date = o.party = ''; }
   const now = new Date().toISOString();
   o.updated = now;
-  if (old) { Object.assign(old, o); write_('Orders', old); return forGuest_(old); }
+  if (old) { Object.assign(old, o); write_('Orders', old); keepParty_(o.party); return forGuest_(old); }
   const row = Object.assign({ id: id_(), token: Utilities.getUuid().replace(/-/g, ''), outing: outing.id, created: now, free: 0, paid: 0, source: 'form' }, o);
   row.person = match_(row);
   const who = row.person && read_('People').find(p => p.id === row.person);
   if (who && (!who.phone || !who.first)) { who.phone = who.phone || row.phone; who.first = who.first || row.first; write_('People', who); }
   write_('Orders', row);
+  keepParty_(row.party);
   return forGuest_(row);
+}
+
+/** Checks the names someone added for the rest of their tickets. Each name takes some of the order's dinners. */
+function party_(list, o) {
+  if (!Array.isArray(list) || !list.length) return '';
+  const used = {};
+  const clean = list.slice(0, 40).map(p => {
+    const r = { last: text_(p.last, 40), first: text_(p.first, 40), phone: phone_(p.phone) };
+    MEALS.forEach(k => { r[k] = count_(p[k]); used[k] = (used[k] || 0) + r[k]; });
+    if (!r.last) fail_('Add a last name for each person you added.');
+    if (!total_(r)) fail_('Pick dinners for ' + r.last + '.');
+    if (r.phone && r.phone.length < 10) fail_('Check the phone number for ' + r.last + '.');
+    return r;
+  });
+  MEALS.forEach(k => { if (used[k] > o[k]) fail_('The names you added have more dinners than you ordered.'); });
+  return JSON.stringify(clean);
+}
+
+/** People added with a phone number join the list, so they hear about the next show too. */
+function keepParty_(party) {
+  if (!party) return;
+  const have = read_('People').map(p => p.phone);
+  JSON.parse(party).forEach(p => {
+    if (!p.phone || have.indexOf(p.phone) >= 0) return;
+    have.push(p.phone);
+    write_('People', { id: id_(), last: p.last, first: p.first, phone: p.phone });
+  });
 }
 
 function venmoTap_(token) {
@@ -148,7 +179,7 @@ function saveOuting_(a) {
   const oldDate = o.date;
   Object.assign(o, { theme: a.theme === 'christmas' ? 'christmas' : 'valentine', titleValentine: text_(a.titleValentine, 80), titleChristmas: text_(a.titleChristmas, 80), status: a.status === 'open' ? 'open' : 'closed', date: day_(a.date), dinner: time_(a.dinner), show: time_(a.show), end: time_(a.end),
     price: Math.max(0, Number(a.price) || 0), nights: String(a.nights || '').split(',').filter(day_).sort().join(','), deadline: day_(a.deadline), note: text_(a.note, 500),
-    place: text_(a.place, 80), address: text_(a.address, 150), venmo: text_(a.venmo, 40).replace(/[^\w-]/g, '') });
+    place: text_(a.place, 80), address: text_(a.address, 150), venmo: text_(a.venmo, 40).replace(/[^\w-]/g, ''), booth: text_(a.booth, 40) });
   if (o.status === 'open') all.forEach(x => { if (x.id !== o.id && x.status === 'open') { x.status = 'closed'; write_('Outings', x); } });
   write_('Outings', o);
   if (a.moveOrders && oldDate && oldDate !== o.date) read_('Orders').forEach(r => {
@@ -160,15 +191,16 @@ function saveOrder_(a) {
   let o = a.id ? read_('Orders').find(x => x.id === a.id) : null;
   if (a.id && !o) fail_('That order is no longer there.');
   const isNew = !o;
-  if (isNew) o = { id: id_(), token: Utilities.getUuid().replace(/-/g, ''), outing: text_(a.outing, 40), created: new Date().toISOString(), free: 0, paid: 0, tickets: 0, chicken: 0, prime: 0, source: 'admin' };
+  if (isNew) o = { id: id_(), token: Utilities.getUuid().replace(/-/g, ''), outing: text_(a.outing, 40), created: new Date().toISOString(), free: 0, paid: 0, tickets: 0, chicken: 0, prime: 0, ravioli: 0, source: 'admin' };
   ['last', 'first', 'person'].forEach(k => { if (k in a) o[k] = text_(a[k], 60); });
   ['note', 'adminNote'].forEach(k => { if (k in a) o[k] = text_(a[k], 400); });
   if ('phone' in a) o.phone = phone_(a.phone);
   if ('going' in a) o.going = a.going === 'yes' ? 'yes' : 'no';
   if ('date' in a) o.date = day_(a.date);
-  ['chicken', 'prime', 'free'].forEach(k => { if (k in a) o[k] = count_(a[k]); });
-  if (o.going === 'no') { o.chicken = o.prime = o.free = 0; o.date = ''; }
-  o.tickets = o.chicken + o.prime;
+  MEALS.concat('free').forEach(k => { if (k in a) o[k] = count_(a[k]); });
+  if (o.going === 'no') { MEALS.concat('free').forEach(k => o[k] = 0); o.date = o.party = ''; }
+  o.tickets = total_(o);
+  if ('party' in a && o.going === 'yes') o.party = party_(a.party, o);
   o.free = Math.min(o.free, o.tickets);
   if ('paid' in a) o.paid = Math.max(0, Math.round((Number(a.paid) || 0) * 100) / 100);
   if (!o.last && !o.first) fail_('Add a name.');
@@ -176,6 +208,7 @@ function saveOrder_(a) {
   else if (isNew && !o.person) o.person = match_(o);
   o.updated = new Date().toISOString();
   write_('Orders', o);
+  if ('party' in a) keepParty_(o.party);
 }
 
 function savePerson_(a) {
@@ -203,9 +236,10 @@ function importOld_(a) {
   rows.slice(2).forEach(r => {
     const name = String(r[1]).trim();
     if (!name) return;
-    // A * in the old sheet means they come with the Masons' group.
-    const mason = name.indexOf('*') >= 0 ? 'yes' : '', cut = name.replace(/\*/g, '').split(','), last = cut[0].trim(), first = cut.slice(1).join(',').trim();
+    const cut = name.replace(/\*/g, '').split(','), last = cut[0].trim(), first = cut.slice(1).join(',').trim();
     const digits = String(r[9] || '').replace(/\D/g, '').slice(-10);
+    // A * means the Masons' group. Anyone else in it with a phone number gets their own texts instead.
+    const mason = name.indexOf('*') >= 0 && (!digits || last === 'Mason') ? 'yes' : '';
     const known = digits && have.find(p => p.phone === digits), id = known ? known.id : id_();
     if (!known) people.push({ id: id, last: last, first: first, phone: digits, mason: mason });
     const chicken = count_(r[3]), prime = count_(r[4]);
@@ -220,7 +254,7 @@ function importOld_(a) {
     const first = rows.slice(2).find(r => count_(r[3]) + count_(r[4]) > count_(r[8]) && money_(r[5]));
     const price = first ? money_(first[5]) / (count_(first[3]) + count_(first[4]) - count_(first[8])) : 45;
     write_('Outings', { id: outing, theme: main && main.slice(5, 7) >= '10' ? 'christmas' : 'valentine', titleValentine: 'My Funny Valentine', status: 'closed', date: main, dinner: '18:00', show: '19:00', end: '21:00', price: price, nights: '',
-      place: "Rattlin' D Playhouse", address: '505 Hope Circle, Hurricane, UT 84737', venmo: 'nkimzey' });
+      place: "Rattlin' D Playhouse", address: '505 Hope Circle, Hurricane, UT 84737', venmo: 'nkimzey', booth: 'Kimzey' });
   }
   append_('People', people);
   append_('Orders', orders);

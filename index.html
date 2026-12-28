@@ -31,9 +31,10 @@ form h2{margin-bottom:12px}
 .pick input:checked+span{background:var(--wine);border-color:var(--wine);color:#fff}
 .pick input:checked+span small{color:#f3e7b4}
 .pick input:focus-visible+span{outline:3px solid var(--pink);outline-offset:2px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:8px;font-weight:600;font-size:18px}
+.row{padding-block:8px;font-size:18px}
 .fix{margin-top:12px;background:#fce6f0;border:2px solid var(--pink);border-radius:12px;padding:14px}
 .fix p{font-weight:600}.fix div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.say{margin-block:14px}.stub .who2{border-top:2px solid var(--line);padding:12px 18px}.who2 p+p{margin-top:6px}
 .good{margin-top:10px;color:var(--ok);font-weight:600}
 .who{display:grid;gap:14px}
 .sum{background:var(--sand);padding-block:22px 34px}
@@ -84,6 +85,7 @@ form h2{margin-bottom:12px}
         <div class="row"><span>How many tickets?</span><div class="step" data-n="tickets"></div></div>
         <div class="row"><span>Chicken dinners</span><div class="step" data-n="chicken"></div></div>
         <div class="row"><span>Prime rib dinners</span><div class="step" data-n="prime"></div></div>
+        <div class="row"><span>Ravioli dinners</span><div class="step" data-n="ravioli"></div></div>
         <div id="check" aria-live="polite"></div>
       </section>
     </div>
@@ -91,6 +93,14 @@ form h2{margin-bottom:12px}
       <div class="two"><label>First name<input id="first" autocomplete="given-name" maxlength="40"></label><label>Last name<input id="last" autocomplete="family-name" maxlength="40"></label></div>
       <label>Cell phone<input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
       <label>Anything Nicole should know? <small>Optional</small><textarea id="gnote" rows="2" maxlength="400"></textarea></label></div>
+    </section>
+    <section id="partyBox" hidden><h2>Whose names go on the tickets?</h2>
+      <p style="margin-bottom:12px">Looks like you’re getting tickets for more than just you and your sweetie. Do you want to add their names to their tickets and dinner orders? Or keep all your tickets under your last name?</p>
+      <div class="pick" role="radiogroup" aria-label="Whose names go on the tickets?">
+        <label><input type="radio" name="party" value="no" id="pNo" checked><span>Keep them all under my name</span></label>
+        <label><input type="radio" name="party" value="yes" id="pYes"><span>Add their names</span></label></div>
+      <p class="say" id="say"></p>
+      <div class="names" id="names" hidden></div>
     </section>
   </div>
   <div class="sum" id="sum" hidden><div class="wrap">
@@ -115,7 +125,7 @@ form h2{margin-bottom:12px}
 <script src="config.js"></script><script src="shared.js"></script>
 <script>
 {
-const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0 }, other: '' };
+const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0, ravioli: 0 }, other: '', party: [], names: null };
 const main = () => S.outing.date, night = () => $('nOther').checked ? S.other : main();
 const nights = () => (S.outing.nights || '').split(',').filter(Boolean);
 const linkToken = (location.hash.match(/^#r=(\w{20,40})$/) || [])[1];
@@ -138,7 +148,7 @@ function details() {
 function event_(day) {
   const o = S.outing, r = S.order;
   let about = 'Dinner starts at ' + clock(o.dinner) + '. Show starts at ' + clock(o.show) + '.';
-  if (r && r.going === 'yes') about += ' You ordered ' + plural(r.tickets, 'ticket') + ': ' + r.chicken + ' chicken, ' + r.prime + ' prime rib.';
+  if (r && r.going === 'yes') about += ' You ordered ' + plural(r.tickets, 'ticket') + ': ' + mealText(r) + '. At the ticket booth, say ' + booth(o, r.last);
   return { day, from: o.dinner || '18:00', to: o.end || '21:00', name: "Rattlin' D: " + (showName(o) || 'dinner and show'), about, where: o.place + ', ' + o.address };
 }
 $('calBtn').onclick = () => { const h = $('cals').hidden = !$('cals').hidden; $('calBtn').setAttribute('aria-expanded', !h); };
@@ -154,7 +164,7 @@ $('ics').onclick = () => {
 
 /* the form */
 document.querySelectorAll('.step').forEach(s => {
-  const k = s.dataset.n, word = { tickets: 'ticket', chicken: 'chicken dinner', prime: 'prime rib dinner' }[k];
+  const k = s.dataset.n, word = { tickets: 'ticket', chicken: 'chicken dinner', prime: 'prime rib dinner', ravioli: 'ravioli dinner' }[k];
   s.innerHTML = '<button type="button" aria-label="One less ' + word + '">&minus;</button><output id="n-' + k + '"></output><button type="button" aria-label="One more ' + word + '">+</button>';
   const [less, more] = s.querySelectorAll('button');
   less.onclick = () => { S.n[k] = Math.max(k === 'tickets' ? 1 : 0, S.n[k] - 1); draw(); };
@@ -167,17 +177,22 @@ function draw() {
   $('mainDay').textContent = shortDay(main());
   $('otherDay').textContent = S.other ? shortDay(S.other) : 'A different night';
   $('otherSub').textContent = S.other ? 'Tap to change' : 'Pick from the calendar';
-  const meals = n.chicken + n.prime, gap = n.tickets - meals, box = $('check');
+  const got = meals(n), gap = n.tickets - got, box = $('check');
   if (!gap) box.innerHTML = '<p class="good">Every ticket has a dinner.</p>';
   else {
     const btn = (k, v, t) => '<button type="button" data-k="' + k + '" data-v="' + v + '">' + t + '</button>';
     let b = '';
-    if (gap > 0) b = btn('chicken', n.chicken + gap, 'Add ' + gap + ' chicken') + btn('prime', n.prime + gap, 'Add ' + gap + ' prime rib');
-    else { if (n.chicken >= -gap) b += btn('chicken', n.chicken + gap, 'Take off ' + -gap + ' chicken'); if (n.prime >= -gap) b += btn('prime', n.prime + gap, 'Take off ' + -gap + ' prime rib'); }
-    if (meals) b += btn('tickets', meals, 'Change to ' + plural(meals, 'ticket'));
-    box.innerHTML = '<div class="fix"><p>' + (meals ? 'You have ' + plural(n.tickets, 'ticket') + ' but ' + plural(meals, 'dinner') + '. ' : '') +
-      (gap > 0 ? 'Choose ' + plural(gap, meals ? 'more dinner' : 'dinner') + '.' : 'That’s ' + plural(-gap, 'dinner') + ' too many.') + '</p><div>' + b + '</div></div>';
+    if (gap > 0) b = MEALS.map(([k, w]) => btn(k, n[k] + gap, 'Add ' + gap + ' ' + w)).join('');
+    else b = MEALS.filter(([k]) => n[k] >= -gap).map(([k, w]) => btn(k, n[k] + gap, 'Take off ' + -gap + ' ' + w)).join('');
+    if (got) b += btn('tickets', got, 'Change to ' + plural(got, 'ticket'));
+    box.innerHTML = '<div class="fix"><p>' + (got ? 'You have ' + plural(n.tickets, 'ticket') + ' but ' + plural(got, 'dinner') + '. ' : '') +
+      (gap > 0 ? 'Choose ' + plural(gap, got ? 'more dinner' : 'dinner') + '.' : 'That’s ' + plural(-gap, 'dinner') + ' too many.') + '</p><div>' + b + '</div></div>';
   }
+  $('partyBox').hidden = go !== 'yes' || n.tickets < 3;
+  const last = $('last').value.trim(), add = $('pYes').checked;
+  $('say').textContent = add ? 'At the ticket booth, each person will say ' + booth(S.outing, '[their last name]') : 'At the ticket booth, everyone will say ' + booth(S.outing, last || '[your last name]').replace('my last name', 'the last name');
+  $('names').hidden = !add;
+  if (add) { if (!S.names) S.names = names($('names'), S.party, { order: () => S.n, mine: () => $('last').value.trim(), next: nextShow(S.outing) }); else if (!$('names').contains(document.activeElement)) S.names.draw(); }
   const free = S.order ? S.order.free : 0, paid = S.order ? S.order.paid : 0, total = due({ tickets: n.tickets, free }, S.outing.price);
   $('total').textContent = money(total);
   $('math').textContent = plural(n.tickets, 'ticket') + ' at ' + money(S.outing.price) + (free ? ', ' + Math.min(free, n.tickets) + ' free' : '') + (paid ? '. You already paid ' + money(paid) + '.' : '');
@@ -185,7 +200,8 @@ function draw() {
   $('cancel').hidden = !S.order;
 }
 $('check').onclick = e => { const b = e.target.closest('button'); if (b) { S.n[b.dataset.k] = Number(b.dataset.v); draw(); } };
-$('form').addEventListener('change', () => { $('err').textContent = ''; draw(); });
+$('form').addEventListener('change', e => { if (e.target.closest('#names')) return; $('err').textContent = ''; draw(); });
+$('pYes').addEventListener('change', () => { if (!S.party.length) S.party.push({ last: '', first: '', phone: '' }); S.names && S.names.draw(); });
 $('nOther').onclick = () => {
   const list = nights(), today = toDay(new Date());
   $('calHelp').textContent = list.length ? 'These are the nights you can choose. The group is going ' + shortDay(main()) + '.' : 'The group is going ' + shortDay(main()) + '. Nicole will check that there is a show the night you pick.';
@@ -198,13 +214,15 @@ $('calDlg').addEventListener('close', () => { if (!S.other) $('nMain').checked =
 $('form').onsubmit = async e => {
   e.preventDefault();
   const going = $('goYes').checked ? 'yes' : 'no', bad = (m, el) => { $('err').textContent = m; if (el) el.focus(); };
-  if (going === 'yes' && S.n.chicken + S.n.prime !== S.n.tickets) { bad('Your dinners don’t match your tickets yet. Fix that above, then send.'); return $('check').scrollIntoView({ block: 'center' }); }
+  if (going === 'yes' && meals(S.n) !== S.n.tickets) { bad('Your dinners don’t match your tickets yet. Fix that above, then send.'); return $('check').scrollIntoView({ block: 'center' }); }
   if (!$('first').value.trim()) return bad('Please add your first name.', $('first'));
   if (!$('last').value.trim()) return bad('Please add your last name.', $('last'));
   if ($('phone').value.replace(/\D/g, '').length < 10) return bad('Please add your cell phone number with the area code.', $('phone'));
+  const naming = going === 'yes' && S.n.tickets > 2 && $('pYes').checked, wrong = naming && S.names.problem();
+  if (wrong) { bad(wrong); return $('names').scrollIntoView({ block: 'nearest' }); }
   $('send').disabled = true; $('send').textContent = 'Sending…';
   try {
-    S.order = await api('submit', { token: S.order && S.order.token, going, date: night(), ...S.n, first: $('first').value, last: $('last').value, phone: $('phone').value, note: $('gnote').value });
+    S.order = await api('submit', { token: S.order && S.order.token, going, date: night(), ...S.n, party: naming ? S.party : [], first: $('first').value, last: $('last').value, phone: $('phone').value, note: $('gnote').value });
     store.set('rd-order', S.order.token); done();
   } catch (x) { bad(x.message); }
   $('send').disabled = false; draw();
@@ -212,14 +230,19 @@ $('form').onsubmit = async e => {
 $('cancel').onclick = () => done();
 
 /* after sending */
+function who2(o) {
+  const l = party(o), rest = {}; MEALS.forEach(([k]) => rest[k] = o[k] - l.reduce((n, p) => n + p[k], 0));
+  const line = (name, m) => '<p><b>' + esc(name) + '</b>: ' + plural(meals(m), 'ticket') + ' (' + mealText(m) + ')</p>';
+  return '<div class="who2">' + (l.length ? (meals(rest) ? line(fullName(o), rest) : '') + l.map(p => line(fullName(p), p)).join('') : '') + '<p>At the ticket booth, ' + (l.length ? 'each person says ' + esc(booth(S.outing, '[their last name]')) : 'say ' + esc(booth(S.outing, o.last))) + '</p></div>';
+}
 function done() {
   const o = S.order, p = S.outing, yes = o.going === 'yes', total = due(o, p.price), left = total - o.paid;
   $('form').hidden = true; $('done').hidden = false; $('msg').hidden = true; details();
   $('doneH').textContent = yes ? 'You’re on the list, ' + o.first + '!' : 'Thanks for letting us know, ' + o.first + '.';
   $('doneP').textContent = yes ? (left > 0 ? 'Nicole has your order. The last step is paying.' : 'Nicole has your order.') : 'We’ll miss you. If plans change, you can change your answer below.';
   $('stub').hidden = !yes;
-  $('stub').innerHTML = '<dl>' + [['Night', longDay(o.date)], ['Tickets', o.tickets + (o.free ? ' (' + o.free + ' free)' : '')], ['Chicken', o.chicken], ['Prime rib', o.prime], ...(o.paid ? [['Total', money(total)], ['Paid', money(o.paid)]] : [])]
-    .map(r => '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl><div class="tot"><span>' + (left > 0 ? 'You owe' : 'All paid, thank you') + '</span><b>' + money(Math.max(0, left)) + '</b></div>';
+  $('stub').innerHTML = '<dl>' + [['Night', longDay(o.date)], ['Tickets', o.tickets + (o.free ? ' (' + o.free + ' free)' : '')], ...MEALS.filter(([k]) => o[k]).map(([k, , N]) => [N, o[k]]), ...(o.paid ? [['Total', money(total)], ['Paid', money(o.paid)]] : [])]
+    .map(r => '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl>' + who2(o) + '<div class="tot"><span>' + (left > 0 ? 'You owe' : 'All paid, thank you') + '</span><b>' + money(Math.max(0, left)) + '</b></div>';
   $('pay').hidden = !(yes && left > 0 && p.venmo);
   $('venmo').textContent = 'Pay ' + money(left) + ' with Venmo';
   $('venmo').href = 'https://venmo.com/' + encodeURIComponent(p.venmo) + '?txn=pay&amount=' + left.toFixed(2) + '&note=' + encodeURIComponent("Rattlin' D tickets, " + o.first + ' ' + o.last);
@@ -234,7 +257,8 @@ $('copy').onclick = async () => {
 };
 function fill(o) {
   $(o.going === 'yes' ? 'goYes' : 'goNo').checked = true;
-  S.n = o.going === 'yes' ? { tickets: o.tickets, chicken: o.chicken, prime: o.prime } : { tickets: 2, chicken: 0, prime: 0 };
+  S.n = o.going === 'yes' ? { tickets: o.tickets, chicken: o.chicken, prime: o.prime, ravioli: o.ravioli } : { tickets: 2, chicken: 0, prime: 0, ravioli: 0 };
+  S.party = party(o).map(p => ({ ...p, phone: phoneText(p.phone) })); S.names = null; $(S.party.length ? 'pYes' : 'pNo').checked = true;
   S.other = o.date && o.date !== main() ? o.date : ''; $(S.other ? 'nOther' : 'nMain').checked = true;
   $('first').value = o.first; $('last').value = o.last; $('phone').value = phoneText(o.phone); $('gnote').value = o.note; draw();
 }

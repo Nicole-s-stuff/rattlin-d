@@ -10,6 +10,13 @@ const shortDay = s => s ? toDate(s).toLocaleDateString('en-US', { weekday: 'shor
 const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
 const phoneText = p => p && p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : p || '';
 const due = (o, price) => Math.max(0, (o.tickets || 0) - (o.free || 0)) * price;
+const MEALS = [['chicken', 'chicken', 'Chicken'], ['prime', 'prime rib', 'Prime rib'], ['ravioli', 'ravioli', 'Ravioli']];
+const meals = o => MEALS.reduce((n, [k]) => n + (o[k] || 0), 0);
+const mealText = o => MEALS.filter(([k]) => o[k]).map(([k, n]) => o[k] + ' ' + n).join(', ');
+const party = o => { try { return JSON.parse(o.party || '[]'); } catch { return []; } };
+const fullName = p => [p.last, p.first].filter(Boolean).join(', ');
+const nextShow = o => o.theme === 'christmas' ? 'Valentine’s' : 'Christmas';
+const booth = (o, last) => '“My tickets are under ' + (o.booth || 'Kimzey') + ', and my last name is ' + (last || '…') + '.”';
 const store = {
   get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { } }
@@ -29,6 +36,42 @@ async function api(fn, args, pass, keepalive) {
 
 async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
+}
+
+// Lets someone put names on some of their tickets. Dinners come out of the order itself, so the counts always agree.
+// opts: {order(): the order's dinner counts, mine(): whose name the rest stay under, next: name of the next show, changed()}
+function names(box, list, opts) {
+  const left = k => (opts.order()[k] || 0) - list.reduce((n, p) => n + (p[k] || 0), 0);
+  const F = (i, k, label, val, more) => '<label>' + label + '<input data-i="' + i + '" data-f="' + k + '" id="p' + i + k + '" value="' + esc(val) + '" ' + (more || '') + '></label>';
+  const count = p => plural(meals(p), 'ticket') + (p.last ? ' under ' + p.last : '');
+  const rest = () => {
+    const o = {}; MEALS.forEach(([k]) => o[k] = left(k));
+    const over = MEALS.filter(([k]) => o[k] < 0);
+    return over.length ? '<p class="err">The names below have ' + over.map(([k, n]) => -o[k] + ' more ' + n).join(' and ') + ' than you ordered.</p>'
+      : '<p><b>Staying under ' + esc(opts.mine() || 'your name') + ': ' + plural(meals(o), 'ticket') + '</b>' + (meals(o) ? '<br>' + mealText(o) : '') + '</p>';
+  };
+  const draw = () => {
+    box.innerHTML = '<div class="rest" aria-live="polite">' + rest() + '</div>' + list.map((p, i) => '<fieldset class="nm"><legend>' + esc(count(p)) + '</legend><div class="two">' + F(i, 'last', 'Last name', p.last, 'maxlength="40"') + F(i, 'first', 'First name <small>Optional</small>', p.first, 'maxlength="40"') + '</div>' +
+      MEALS.filter(([k]) => p[k] || opts.order()[k]).map(([k, n, N]) => '<div class="row"><span>' + N + '</span><div class="step"><button type="button" data-i="' + i + '" data-k="' + k + '" data-d="-1" aria-label="One less ' + n + '"' + (p[k] ? '' : ' disabled') + '>&minus;</button><output>' + (p[k] || 0) + '</output><button type="button" data-i="' + i + '" data-k="' + k + '" data-d="1" aria-label="One more ' + n + '"' + (left(k) > 0 ? '' : ' disabled') + '>+</button></div></div>').join('') +
+      F(i, 'phone', 'Do you want to add their phone number? <small>They’ll get reminder texts about this show, and hear from Nicole when she gets tickets to the ' + opts.next + ' show. Optional.</small>', p.phone, 'type="tel" inputmode="tel" maxlength="20"') +
+      '<button type="button" class="plain" data-drop="' + i + '">Remove this name</button></fieldset>').join('') + (MEALS.some(([k]) => left(k) > 0) ? '<button type="button" data-more="1">' + (list.length ? 'Add another name' : 'Add a name') + '</button>' : '');
+  };
+  box.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const { i, k, d } = b.dataset; let focus = '';
+    if (k) { list[i][k] = (list[i][k] || 0) + Number(d); focus = '[data-i="' + i + '"][data-k="' + k + '"][data-d="' + d + '"]'; }
+    if (b.dataset.drop) list.splice(b.dataset.drop, 1);
+    if (b.dataset.more) { list.push({ last: '', first: '', phone: '' }); focus = '#p' + (list.length - 1) + 'last'; }
+    draw(); const f = focus && box.querySelector(focus); if (f) f.focus(); if (opts.changed) opts.changed();
+  };
+  box.oninput = e => { const { i, f } = e.target.dataset; if (f) { list[i][f] = e.target.value; e.target.closest('fieldset').firstChild.textContent = count(list[i]); } };
+  draw();
+  return { draw, rest: () => { const r = box.querySelector('.rest'); if (r) r.innerHTML = rest(); },
+    problem() {
+      const p = list.find(x => !x.last.trim() || !meals(x) || (x.phone.trim() && x.phone.replace(/\D/g, '').length < 10));
+      if (MEALS.some(([k]) => left(k) < 0)) return 'The names you added have more dinners than you ordered.';
+      return !p ? '' : !p.last.trim() ? 'Add a last name for each person you added.' : !meals(p) ? 'Pick dinners for ' + p.last + '.' : 'Check the phone number for ' + p.last + '.';
+    } };
 }
 
 // A pop-up month calendar. opts: {can(day), marked, chosen(day), pick(day)}

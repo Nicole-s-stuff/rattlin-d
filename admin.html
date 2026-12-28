@@ -17,17 +17,18 @@
 .seg button{border:0;border-radius:0;min-height:44px}
 .seg button[aria-pressed=true]{background:var(--wine);color:#fff}
 .tally{background:var(--band);color:#fff;padding-block:18px 20px}
-.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.big{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:10px}
 .big b,.cash b{display:block;font:900 clamp(40px,13vw,64px)/1 'Londrina Solid',Impact,sans-serif}
 .cash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;padding-top:14px;border-top:2px dashed rgba(255,255,255,.4)}
 .cash b{font-size:clamp(26px,7.5vw,36px)}
 .tally p{margin-top:10px}
 .nights{width:100%;border-collapse:collapse;margin-block:14px 4px}
 .nights th{font-size:14px;font-weight:600;color:var(--soft);text-align:end;padding:4px 6px}
+.nights th{white-space:nowrap}@media(max-width:480px){.nights th{font-size:13px;padding-inline:4px}.nights td{padding-inline:4px}}
 .nights th:first-child,.nights td:first-child{text-align:start}
 .nights td{border-top:2px solid var(--line);text-align:end;font-weight:600;padding:0 6px;height:50px;font-variant-numeric:tabular-nums}
 .nights tr.on td{background:var(--sand)}
-.nights button{border:0;background:none;padding:0;text-align:start;justify-content:flex-start;text-decoration:underline;width:100%}
+.nights button{display:block;line-height:1.25;border:0;background:none;padding:0;text-align:start;justify-content:flex-start;text-decoration:underline;width:100%}
 .look{background:#fff3c9;border:2px solid #d9b545;border-radius:12px;padding:12px 14px;margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-weight:600}
 .chips{display:flex;gap:8px;overflow-x:auto;margin:16px -16px 10px;padding:4px 16px}
 .chips button{flex:none;min-height:44px;border-radius:24px;border-color:var(--line);color:var(--ink);padding-inline:16px;font-size:16px}
@@ -47,14 +48,12 @@
 .add{position:fixed;inset:auto 0 0;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#fff 30%)}
 .add button{display:flex;width:min(420px,100%);margin:auto;min-height:56px}
 dialog form,dialog .body{display:grid;gap:14px}
-dialog h2{margin-bottom:12px}
+dialog h2{margin-bottom:12px}summary{font-weight:600;min-height:44px;align-content:center;cursor:pointer;color:var(--wine)}
 .foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
 .box{background:var(--sand);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
 #toast{position:fixed;inset:auto 16px 84px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;z-index:5}
 #toast button{min-height:40px;border:0;background:none;color:#fbd3e3;text-decoration:underline}
 #gate{max-width:420px;padding-block:20px 60px;display:grid;gap:14px}
-fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bottom:4px}
 </style></head>
 <body>
 <header class="top"><div class="deco" id="deco" aria-hidden="true"></div><div class="wrap"><img class="logo" src="logo.webp" width="760" height="266" alt="Rattlin' D Playhouse"><h1 id="name">Admin</h1></div></header>
@@ -69,7 +68,7 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bot
     <div class="seg" id="seg" role="group" aria-label="Look of the pages"><button type="button" data-t="valentine">Valentine’s</button><button type="button" data-t="christmas">Christmas</button></div>
   </div>
   <div class="tally"><div class="wrap">
-    <div class="big"><div>Tickets<b id="tT"></b></div><div>Chicken<b id="tC"></b></div><div>Prime rib<b id="tP"></b></div></div>
+    <div class="big"><div>Tickets<b id="tT"></b></div><div>Chicken<b id="tC"></b></div><div>Prime rib<b id="tP"></b></div><div>Ravioli<b id="tR"></b></div></div>
     <div class="cash"><div>Total<b id="mT"></b></div><div>Paid<b id="mP"></b></div><div>Still owed<b id="mO"></b></div></div>
     <p id="tNote"></p></div></div>
   <div class="wrap">
@@ -95,7 +94,7 @@ const show = () => S.d.outings.find(o => o.id === S.id);
 const full = p => [p.last, p.first].filter(Boolean).join(', ');
 const owed = o => due(o, show().price), left = o => owed(o) - o.paid;
 const mine = () => S.d.orders.filter(o => o.outing === S.id);
-const quiet = () => { const seen = new Set(mine().map(o => o.person)); return S.d.people.filter(p => !seen.has(p.id)); };
+const quiet = () => { const seen = new Set(mine().map(o => o.person)), on = new Set(mine().flatMap(o => party(o).map(p => p.phone)).filter(Boolean)); return S.d.people.filter(p => !seen.has(p.id) && !on.has(p.phone)); };
 const tapped = o => o.going === 'yes' && o.venmoTap && left(o) > 0;
 const when = s => new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const sms = (phone, body) => 'sms:' + phone + '?&body=' + encodeURIComponent(body);
@@ -149,12 +148,12 @@ function draw() {
   const going = mine().filter(x => x.going === 'yes'), dates = [...new Set([o.date, ...going.map(x => x.date)])].sort();
   if (S.night && !dates.includes(S.night)) S.night = '';
   const sum = (list, f) => list.reduce((n, x) => n + f(x), 0), set = going.filter(x => !S.night || x.date === S.night);
-  $('tT').textContent = sum(set, x => x.tickets); $('tC').textContent = sum(set, x => x.chicken); $('tP').textContent = sum(set, x => x.prime);
+  $('tT').textContent = sum(set, x => x.tickets); $('tC').textContent = sum(set, x => x.chicken); $('tP').textContent = sum(set, x => x.prime); $('tR').textContent = sum(set, x => x.ravioli);
   $('mT').textContent = money(sum(set, owed)); $('mP').textContent = money(sum(set, x => x.paid)); $('mO').textContent = money(sum(set, x => Math.max(0, left(x))));
   const over = sum(set, x => Math.max(0, -left(x)));
   $('tNote').textContent = (S.night ? 'Just ' + shortDay(S.night) + '. ' : '') + (over ? money(over) + ' was paid extra.' : ''); $('tNote').hidden = !$('tNote').textContent;
-  const line = (d, list) => '<tr' + (S.night === d ? ' class="on"' : '') + '><td><button type="button" data-d="' + d + '">' + (d ? shortDay(d) + (d === o.date ? ' (main)' : '') : 'All nights') + '</button></td><td>' + sum(list, x => x.tickets) + '</td><td>' + sum(list, x => x.chicken) + '</td><td>' + sum(list, x => x.prime) + '</td></tr>';
-  $('nights').innerHTML = '<thead><tr><th>Night</th><th>Tickets</th><th>Chicken</th><th>Prime rib</th></tr></thead><tbody>' + dates.map(d => line(d, going.filter(x => x.date === d))).join('') + (dates.length > 1 ? line('', going) : '') + '</tbody>';
+  const line = (d, list) => '<tr' + (S.night === d ? ' class="on"' : '') + '><td><button type="button" data-d="' + d + '">' + (d ? shortDay(d) + (d === o.date ? '<br><small>Main night</small>' : '') : 'All nights') + '</button></td><td>' + sum(list, x => x.tickets) + '</td><td>' + sum(list, x => x.chicken) + '</td><td>' + sum(list, x => x.prime) + '</td><td>' + sum(list, x => x.ravioli) + '</td></tr>';
+  $('nights').innerHTML = '<thead><tr><th>Night</th><th>Tickets</th><th>Chicken</th><th>Prime</th><th>Ravioli</th></tr></thead><tbody>' + dates.map(d => line(d, going.filter(x => x.date === d))).join('') + (dates.length > 1 ? line('', going) : '') + '</tbody>';
   const t = going.filter(tapped).length;
   $('look').hidden = !t || S.filter === 'venmo'; $('lookT').textContent = plural(t, 'person', 'people') + ' opened Venmo. See if the payment came through.';
   $('chips').innerHTML = FILTERS.map(([k, n]) => '<button type="button" data-f="' + k + '" aria-pressed="' + (S.filter === k) + '">' + n + ' ' + (k === 'quiet' ? quiet().length : k === 'mason' ? S.d.people.filter(p => p.mason === 'yes').length : mine().filter(x => inFilter(x, k) && (!S.night || x.date === S.night)).length) + '</button>').join('');
@@ -166,11 +165,11 @@ const waiting = p => '<li><button type="button" class="open" data-p="' + esc(p.i
 const leader = () => S.d.people.find(p => p.mason && p.phone && /^mason$/i.test(p.last));
 const groupText = () => {
   const o = show(), l = mine().filter(x => inGroup(x) && x.going === 'yes'), w = groupQuiet();
-  return 'Hi' + (leader() && leader().first ? ' ' + leader().first : '') + "! Rattlin' D" + (showName(o) ? ' "' + showName(o) + '"' : '') + ' is ' + longDay(o.date) + ', dinner at ' + clock(o.dinner) + ', show at ' + clock(o.show) + '. Tickets are ' + money(o.price) + '. Who is coming from your group, and how many chicken and prime rib for each?' +
-    (l.length ? ' So far I have: ' + l.map(x => full(x) + ' (' + x.chicken + ' chicken, ' + x.prime + ' prime rib' + (x.date !== o.date ? ', ' + shortDay(x.date) : '') + ')').join('; ') + '.' : '') + (w.length ? ' I still need to hear about: ' + w.map(full).join(', ') + '.' : '');
+  return 'Hi' + (leader() && leader().first ? ' ' + leader().first : '') + "! Rattlin' D" + (showName(o) ? ' "' + showName(o) + '"' : '') + ' is ' + longDay(o.date) + ', dinner at ' + clock(o.dinner) + ', show at ' + clock(o.show) + '. Tickets are ' + money(o.price) + '. Who is coming from your group, and how many chicken, prime rib and ravioli for each?' +
+    (l.length ? ' So far I have: ' + l.map(x => full(x) + ' (' + mealText(x) + (x.date !== o.date ? ', ' + shortDay(x.date) : '') + ')').join('; ') + '.' : '') + (w.length ? ' I still need to hear about: ' + w.map(full).join(', ') + '.' : '');
 };
 function list() {
-  const q = $('q').value.trim().toLowerCase(), hit = x => full(x).toLowerCase().includes(q) || (x.first + ' ' + x.last).toLowerCase().includes(q), az = (a, b) => full(a).localeCompare(full(b));
+  const q = $('q').value.trim().toLowerCase(), hit = x => party(x).some(p => (p.first + ' ' + p.last + ' ' + p.first).toLowerCase().includes(q)) || full(x).toLowerCase().includes(q) || (x.first + ' ' + x.last).toLowerCase().includes(q), az = (a, b) => full(a).localeCompare(full(b));
   if (S.filter === 'quiet') {
     const l = quiet().filter(hit).sort(az);
     $('list').innerHTML = l.map(waiting).join('') +
@@ -183,13 +182,13 @@ function list() {
   let top = '', rest = '';
   if (S.filter === 'mason') {
     const g = l.filter(o => o.going === 'yes'), t = f => g.reduce((n, o) => n + f(o), 0), boss = leader();
-    top = '<li class="empty box" style="padding:14px;margin-top:8px;color:var(--ink)"><b>' + plural(t(o => o.tickets), 'ticket') + ': ' + t(o => o.chicken) + ' chicken, ' + t(o => o.prime) + ' prime rib</b><span style="display:block">Total ' + money(t(owed)) + ', still owed ' + money(t(o => Math.max(0, left(o)))) + '</span>' +
+    top = '<li class="empty box" style="padding:14px;margin-top:8px;color:var(--ink)"><b>' + plural(t(o => o.tickets), 'ticket') + (g.length ? ': ' + mealText({ chicken: t(o => o.chicken), prime: t(o => o.prime), ravioli: t(o => o.ravioli) }) : '') + '</b><span style="display:block">Total ' + money(t(owed)) + ', still owed ' + money(t(o => Math.max(0, left(o)))) + '</span>' +
       (boss ? '<a class="btn main" style="margin-top:10px" href="' + esc(sms(boss.phone, groupText())) + '">Text ' + esc(boss.first || 'the Masons') + ' about the group</a>' : '') + '</li>';
     if (!S.night) rest = groupQuiet().filter(hit).sort(az).map(waiting).join('');
   }
   $('list').innerHTML = top + (l.map(o => {
     const yes = o.going === 'yes', x = left(o);
-    return '<li><button type="button" class="open" data-o="' + esc(o.id) + '"><b>' + esc(full(o)) + '</b>' + (yes ? '<span>' + esc(shortDay(o.date) || 'No night picked') + (o.date === show().date ? '' : ' (different night)') + '</span><span>' + plural(o.tickets, 'ticket') + ': ' + o.chicken + ' chicken, ' + o.prime + ' prime rib' + (o.free ? ', ' + o.free + ' free' : '') + '</span>' : '<span>Not going</span>') +
+    return '<li><button type="button" class="open" data-o="' + esc(o.id) + '"><b>' + esc(full(o)) + '</b>' + (yes ? '<span>' + esc(shortDay(o.date) || 'No night picked') + (o.date === show().date ? '' : ' (different night)') + '</span><span>' + plural(o.tickets, 'ticket') + ': ' + mealText(o) + (o.free ? ', ' + o.free + ' free' : '') + '</span>' + party(o).map(p => '<span>Under ' + esc(fullName(p)) + ': ' + mealText(p) + '</span>').join('') : '<span>Not going</span>') +
       (tapped(o) ? '<span class="tag">Opened Venmo ' + esc(when(o.venmoTap)) + '</span>' : '') + (o.note ? '<span class="tag">“' + esc(o.note) + '”</span>' : '') + (o.adminNote ? '<span>' + esc(o.adminNote) + '</span>' : '') +
       (o.source === 'form' && same[o.phone] > 1 ? '<span class="tag">Same phone as another order</span>' : '') + '</button>' +
       (yes && owed(o) ? '<label class="paid"><input type="checkbox" data-pay="' + esc(o.id) + '"' + (x <= 0 ? ' checked' : '') + ' aria-label="Paid, ' + esc(full(o)) + '"><span class="' + (x > 0 ? 'owes' : 'ok') + '">' + (x > 0 ? 'Owes ' + money(x) : x < 0 ? money(-x) + ' extra' : 'Paid ' + money(o.paid)) + '</span></label>' : yes ? '<span class="paid ok">Free</span>' : '') + '</li>';
@@ -228,30 +227,33 @@ function submit(fn, args, after) {
 function sure(id, text, go) { const b = $(id); if (b) b.onclick = () => { if (b.dataset.on) go(); else { b.dataset.on = 1; b.textContent = text; } }; }
 
 function orderForm(o, person) {
-  const n = o || { last: person ? person.last : '', first: person ? person.first : '', phone: person ? person.phone : '', going: 'yes', date: show().date, chicken: 0, prime: 0, free: 0, paid: 0, note: '', adminNote: '', person: person ? person.id : '' };
-  const c = { chicken: n.chicken, prime: n.prime, free: n.free }, step = (k, t) => '<div class="row"><span>' + t + '</span><div class="step" data-k="' + k + '"><button type="button" aria-label="Less">&minus;</button><output></output><button type="button" aria-label="More">+</button></div></div>';
+  const n = o || { last: person ? person.last : '', first: person ? person.first : '', phone: person ? person.phone : '', going: 'yes', date: show().date, chicken: 0, prime: 0, ravioli: 0, free: 0, paid: 0, party: '', note: '', adminNote: '', person: person ? person.id : '' };
+  const c = { chicken: n.chicken, prime: n.prime, ravioli: n.ravioli, free: n.free }, who = party(n).map(p => ({ ...p, phone: phoneText(p.phone) })), step = (k, t) => '<div class="row"><span>' + t + '</span><div class="step" data-k="' + k + '"><button type="button" aria-label="Less">&minus;</button><output></output><button type="button" aria-label="More">+</button></div></div>';
   const link = o && guestUrl + '#r=' + o.token;
   open_('<h2>' + (o ? 'Change this order' : 'Add an order') + '</h2><form id="dF"><div class="two">' + F('fL', 'Last name', n.last) + F('fF', 'First name', n.first) + '</div>' + F('fP', 'Cell phone', phoneText(n.phone), 'type="tel"') +
-    '<div class="two"><label>Going?<select id="fG"><option value="yes">Yes</option><option value="no">No</option></select></label>' + F('fD', 'Night', n.date, 'type="date"') + '</div><div id="fY">' + step('chicken', 'Chicken') + step('prime', 'Prime rib') + step('free', 'Free tickets') +
+    '<div class="two"><label>Going?<select id="fG"><option value="yes">Yes</option><option value="no">No</option></select></label>' + F('fD', 'Night', n.date, 'type="date"') + '</div><div id="fY">' + step('chicken', 'Chicken') + step('prime', 'Prime rib') + step('ravioli', 'Ravioli') + step('free', 'Free tickets') +
     '<div class="box"><div class="row"><span id="fT"></span></div><label>Amount paid<input id="fA" type="number" inputmode="decimal" min="0" step="0.01" value="' + (n.paid || '') + '"></label></div></div>' +
+    '<details id="dW"' + (who.length ? ' open' : '') + '><summary>Other names on this order</summary><div class="names" id="dN"></div></details>' +
     (n.note ? '<p>Their note: “' + esc(n.note) + '”</p>' : '') + '<label>My note <small>Only you see this</small><input id="fN" value="' + esc(n.adminNote) + '" maxlength="400"></label>' +
     '<label>On my list as<select id="fC"><option value="">No one</option>' + (n.person ? '' : '<option value="new"' + (o ? '' : ' selected') + '>Add as a new person</option>') + [...S.d.people].sort((a, b) => full(a).localeCompare(full(b))).map(p => '<option value="' + esc(p.id) + '">' + esc(full(p) + (p.phone ? ' ' + phoneText(p.phone) : '')) + '</option>').join('') + '</select></label>' +
     (o && o.phone ? '<a class="btn" href="' + esc(sms(o.phone, "Here's your Rattlin' D order" + (left(o) > 0 ? '. You owe ' + money(left(o)) + ', and you can pay with Venmo here: ' : ': ') + link)) + '">Text them their order' + (left(o) > 0 ? ' and pay link' : '') + '</a>' : '') +
     foot('Save') + (o ? '<button type="button" class="plain" id="dDel">Delete this order</button>' : '') + '</form>', 'Order');
   $('fG').value = n.going; if (n.person) $('fC').value = n.person;
+  const nm = names($('dN'), who, { order: () => c, mine: () => $('fL').value.trim(), next: nextShow(show()) });
   const upd = () => {
-    const t = c.chicken + c.prime; c.free = Math.min(c.free, t); $('fY').hidden = $('fG').value === 'no'; $('fD').parentElement.hidden = $('fG').value === 'no';
-    document.querySelectorAll('#dF .step').forEach(s => s.querySelector('output').textContent = c[s.dataset.k]);
+    const t = meals(c); $('dW').hidden = $('fG').value === 'no'; nm.draw(); c.free = Math.min(c.free, t); $('fY').hidden = $('fG').value === 'no'; $('fD').parentElement.hidden = $('fG').value === 'no';
+    document.querySelectorAll('#dF .step[data-k]').forEach(s => s.querySelector('output').textContent = c[s.dataset.k]);
     $('fT').textContent = plural(t, 'ticket') + ', total ' + money(due({ tickets: t, free: c.free }, show().price));
   };
-  document.querySelectorAll('#dF .step').forEach(s => { const [a, b] = s.querySelectorAll('button'), k = s.dataset.k; a.onclick = () => { c[k] = Math.max(0, c[k] - 1); upd(); }; b.onclick = () => { c[k]++; upd(); }; });
+  document.querySelectorAll('#dF .step[data-k]').forEach(s => { const [a, b] = s.querySelectorAll('button'), k = s.dataset.k; a.onclick = () => { c[k] = Math.max(0, c[k] - 1); upd(); }; b.onclick = () => { c[k]++; upd(); }; });
   $('fG').onchange = upd; upd();
   sure('dDel', 'Tap again to delete for good', () => submit('deleteOrder', { id: o.id }));
   $('dF').onsubmit = e => {
     e.preventDefault(); const going = $('fG').value;
-    if (going === 'yes' && !(c.chicken + c.prime)) return $('dErr').textContent = 'Add at least one dinner.';
+    if (going === 'yes' && !meals(c)) return $('dErr').textContent = 'Add at least one dinner.';
     if (going === 'yes' && !$('fD').value) return $('dErr').textContent = 'Pick a night.';
-    submit('saveOrder', { id: o && o.id, outing: S.id, last: $('fL').value, first: $('fF').value, phone: $('fP').value, going, date: $('fD').value, ...c, paid: $('fA').value, adminNote: $('fN').value, person: $('fC').value });
+    const wrong = going === 'yes' && nm.problem(); if (wrong) return $('dErr').textContent = wrong;
+    submit('saveOrder', { id: o && o.id, party: who, outing: S.id, last: $('fL').value, first: $('fF').value, phone: $('fP').value, going, date: $('fD').value, ...c, paid: $('fA').value, adminNote: $('fN').value, person: $('fC').value });
   };
 }
 // Everyone Nicole invites, whether or not they have ordered.
@@ -276,7 +278,7 @@ function personForm(p, back) {
 }
 function outingForm(o) {
   const last = [...S.d.outings].sort((a, b) => b.date.localeCompare(a.date))[0], first = !last;
-  const n = o ? { ...o } : { dinner: '18:00', show: '19:00', end: '21:00', price: 45, place: "Rattlin' D Playhouse", address: '505 Hope Circle, Hurricane, UT 84737', venmo: 'nkimzey', titleValentine: 'My Funny Valentine', titleChristmas: '', ...last, id: '', theme: last && last.theme === 'valentine' ? 'christmas' : 'valentine', date: '', nights: '', deadline: '', note: '', status: 'open' };
+  const n = o ? { ...o } : { dinner: '18:00', show: '19:00', end: '21:00', price: 45, place: "Rattlin' D Playhouse", address: '505 Hope Circle, Hurricane, UT 84737', venmo: 'nkimzey', booth: 'Kimzey', titleValentine: 'My Funny Valentine', titleChristmas: '', ...last, id: '', theme: last && last.theme === 'valentine' ? 'christmas' : 'valentine', date: '', nights: '', deadline: '', note: '', status: 'open' };
   let nights = (n.nights || '').split(',').filter(Boolean);
   open_('<h2>' + (o ? 'Show details' : first ? 'Set up your first show' : 'Start a new show') + '</h2>' +
     (S.d.people.length ? '' : '<div class="box" style="margin-bottom:16px"><b>Bring in your old spreadsheet?</b><small>It copies your names, phone numbers and last orders. Paste its link.</small><input id="impL" type="url" placeholder="https://docs.google.com/…" aria-label="Spreadsheet link"><button type="button" id="impB">Bring it in</button><p class="err" id="impE" role="alert"></p></div>') +
@@ -285,7 +287,7 @@ function outingForm(o) {
     '<div class="two">' + F('oA', 'Dinner', n.dinner, 'type="time"') + F('oB', 'Show', n.show, 'type="time"') + F('oC', 'Ends about', n.end, 'type="time"') + F('oP', 'Ticket price', n.price, 'type="number" inputmode="decimal" min="0" step="0.01"') + '</div>' +
     '<div class="box"><b>Other nights people can pick</b><small>Tap each night there’s a show. If you leave this empty, they can pick any date.</small><button type="button" id="oS"></button><div id="oCal" hidden></div></div>' +
     F('oL', 'Please answer by <small>Optional</small>', n.deadline, 'type="date"') + '<label>Message on the order page <small>Optional</small><textarea id="oM" rows="2" maxlength="500">' + esc(n.note) + '</textarea></label>' +
-    F('oW', 'Place', n.place) + F('oX', 'Address', n.address) + F('oV', 'Venmo name', n.venmo, 'autocapitalize="off"') +
+    F('oW', 'Place', n.place) + F('oX', 'Address', n.address) + F('oV', 'Venmo name', n.venmo, 'autocapitalize="off"') + F('oK', 'Tickets are held under', n.booth || 'Kimzey') +
     '<label>Orders are<select id="oO"><option value="open">Open: people can order</option><option value="closed">Closed</option></select></label>' + foot('Save') + '</form>', 'Show details');
   $('oT').value = n.theme; $('oO').value = n.status;
   const key = () => $('oT').value === 'christmas' ? 'titleChristmas' : 'titleValentine';
@@ -302,7 +304,7 @@ function outingForm(o) {
   if (first) $('dlgIn').querySelector('[data-x]').hidden = true;
   $('dF').onsubmit = e => {
     e.preventDefault(); n[k] = $('oN').value;
-    submit('saveOuting', { ...n, theme: $('oT').value, date: $('oD').value, dinner: $('oA').value, show: $('oB').value, end: $('oC').value, price: $('oP').value, nights: nights.join(','), deadline: $('oL').value, note: $('oM').value, place: $('oW').value, address: $('oX').value, venmo: $('oV').value, status: $('oO').value,
+    submit('saveOuting', { ...n, theme: $('oT').value, date: $('oD').value, dinner: $('oA').value, show: $('oB').value, end: $('oC').value, price: $('oP').value, nights: nights.join(','), deadline: $('oL').value, note: $('oM').value, place: $('oW').value, address: $('oX').value, venmo: $('oV').value, booth: $('oK').value, status: $('oO').value,
       moveOrders: !!($('mv') && !$('mvL').hidden && $('mv').checked) }, () => { if (!o) { S.id = (S.d.outings.find(x => x.status === 'open') || show()).id; S.night = ''; draw(); } });
   };
 }
@@ -318,10 +320,13 @@ $('share').onclick = () => {
 const KINDS = {
   ask: { name: 'Do you want tickets?', to: () => quiet().filter(p => !p.mason).map(p => ({ id: p.id, name: full(p), phone: p.phone })), none: 'Everyone has answered.', msg: () => invite().replace(guestUrl, '[link]') },
   owe: { name: 'You still owe', to: () => mine().filter(o => o.going === 'yes' && left(o) > 0).map(person_), none: 'Nobody owes anything.', msg: () => "Hi! You still owe [owes] for your Rattlin' D tickets on [night]. You can pay with Venmo here: [link]" },
-  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').map(person_), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. Details and directions: [link]' }
+  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').flatMap(o => [person_(o), ...party(o).filter(p => p.phone).map(p => ({ id: o.id + p.phone, name: fullName(p) + ' (with ' + o.last + ')', phone: p.phone, o, p }))]), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. At the ticket booth, say [booth] Directions and details: [link]' }
 };
+// Leaves out the tickets of anyone who gets their own text.
+function mineOnly(o) { const r = {}; MEALS.forEach(([k]) => r[k] = o[k] - party(o).filter(p => p.phone).reduce((n, p) => n + p[k], 0)); return meals(r) ? r : o; }
 function person_(o) { return { id: o.id, name: full(o), phone: o.phone, o }; }
-const words = (t, p) => { const o = p.o; return t.split('[link]').join(guestUrl + (o ? '#r=' + o.token : '')).split('[night]').join(o ? longDay(o.date) : longDay(show().date)).split('[owes]').join(o ? money(Math.max(0, left(o))) : '').split('[order]').join(o ? plural(o.tickets, 'ticket') + ' (' + [o.chicken && o.chicken + ' chicken', o.prime && o.prime + ' prime rib'].filter(Boolean).join(', ') + ')' : ''); };
+// Someone added to a friend's order gets directions, never the friend's private order link.
+const words = (t, p) => { const o = p.o, own = o && (p.p || mineOnly(o)); return t.split('[link]').join(p.p ? 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(show().address) : guestUrl + (o ? '#r=' + o.token : '')).split('[booth]').join(o ? booth(show(), (p.p || o).last) : '').split('[night]').join(o ? longDay(o.date) : longDay(show().date)).split('[owes]').join(o ? money(Math.max(0, left(o))) : '').split('[order]').join(o ? plural(meals(own), 'ticket') + ' (' + mealText(own) + ')' : ''); };
 $('text').onclick = () => {
   let kind = 'ask', night = ''; const msg = {};
   open_('<h2>Text people</h2><div class="body"><label>What’s it about?<select id="xK">' + Object.entries(KINDS).map(([k, v]) => '<option value="' + k + '">' + v.name + ' (' + v.to().length + ')</option>').join('') + '</select></label><label id="xNL">Which night?<select id="xN"></select></label>' +
