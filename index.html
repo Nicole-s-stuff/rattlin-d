@@ -41,7 +41,8 @@ form h2{margin-bottom:12px}
 .sum{background:var(--sand);padding-block:22px 34px}
 .sum .row{font-size:22px}.sum .row b{font:900 46px/1 'Londrina Solid',Impact,sans-serif;color:var(--wine)}
 .sum button{width:100%;min-height:58px;font-size:19px}
-.sum .err{margin-top:10px}
+.sum .night{margin-bottom:12px}.sum .night span{display:block;font-weight:600}.sum .night button{width:auto;min-height:40px;font-size:15px;font-weight:500;padding:4px 0;margin-right:18px;color:var(--ink)}
+#oops{border:4px solid var(--pink);text-align:center}#oops p{font-size:20px;font-weight:600;color:var(--ink);margin:12px 0 18px}#oops div{display:grid;gap:10px}#oops button{width:100%;min-height:54px}
 #done{padding-block:28px 40px}
 .stub{border:3px solid var(--wine);border-radius:16px;margin:16px 0;overflow:hidden}
 .stub dl{margin:0;padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:6px 18px}
@@ -77,11 +78,6 @@ form h2{margin-bottom:12px}
       <p id="by" style="margin-top:10px" hidden></p>
     </section>
     <div id="yes" hidden>
-      <section><h2 id="nightQ">Which night?</h2>
-        <div class="pick" role="radiogroup" aria-labelledby="nightQ">
-          <label><input type="radio" name="night" value="main" id="nMain" checked><span><b id="mainDay"></b><small>With the group</small></span></label>
-          <label><input type="radio" name="night" value="other" id="nOther"><span><b id="otherDay">A different night</b><small id="otherSub">Pick from the calendar</small></span></label></div>
-      </section>
       <section><h2>Tickets</h2>
         <div class="row"><span>How many tickets?</span><div class="step" data-n="tickets"></div></div>
       </section>
@@ -112,8 +108,8 @@ form h2{margin-bottom:12px}
   </div>
   <div class="sum" id="sum" hidden><div class="wrap">
     <div class="row" id="totRow"><span>Your total<br><small id="math"></small></span><b id="total"></b></div>
+    <p class="night" id="nightBox"><span id="nightT" hidden></span><button type="button" class="plain" id="nOther"></button><button type="button" class="plain" id="nMain" hidden></button></p>
     <button class="main" id="send">Send my order</button>
-    <p class="err" id="err" role="alert"></p>
     <button type="button" class="plain" id="cancel" hidden>Never mind, keep my order as it was</button>
   </div></div>
 </form>
@@ -126,10 +122,11 @@ form h2{margin-bottom:12px}
     <button type="button" id="copy">Copy my order link</button><small>Your link brings you back here from any phone, to pay later or make a change.</small></div>
 </main>
 
+<dialog id="oops" role="alertdialog" aria-labelledby="oopsH" aria-describedby="err"><h2 id="oopsH">Almost there!</h2><p id="err"></p><div id="oopsFix"></div><div style="margin-top:10px"><button type="button" class="main" id="oopsOk">OK, I’ll fix it</button></div></dialog>
 <dialog id="calDlg" aria-label="Pick a different night"><h2>Pick your night</h2><p id="calHelp" style="margin:4px 0 12px"></p><div id="cal"></div>
   <button type="button" id="calClose" style="width:100%;margin-top:14px">Close</button></dialog>
 
-<script src="config.js?v=2"></script><script src="shared.js?v=6"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=7"></script>
 <script>
 {
 const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0, ravioli: 0 }, other: '', party: [], names: null, v: 1, need: '' };
@@ -139,7 +136,7 @@ const find = q => { const k = q.slice(0, 2); if (S.v < 2 || k.length < 2) return
 const check = async last => { const q = plain(last), hit = (await find(q)).find(x => plain(x.last) === q); return hit ? hit.need : ''; };
 async function lookMe() { const v = $('last').value, r = await check(v); if ($('last').value === v) { S.need = r; me(); } }
 function me() { const w = S.need === 'taken' && !$('first').value.trim() ? WHY.taken($('last').value.trim()) : ''; $('why').textContent = w; $('why').hidden = !w; }
-const main = () => S.outing.date, night = () => $('nOther').checked ? S.other : main();
+const main = () => S.outing.date, night = () => S.other || main();
 const nights = () => (S.outing.nights || '').split(',').filter(Boolean);
 const linkToken = (location.hash.match(/^#r=(\w{20,40})$/) || [])[1];
 
@@ -189,9 +186,9 @@ function draw() {
   $('noP').hidden = $('phOpt').hidden = go !== 'no'; $('offL').hidden = go !== 'no' || S.v < 4;
   Object.keys(n).forEach(k => $('n-' + k).textContent = n[k]);
   $('dinHelp').textContent = n.tickets === 1 ? 'Pick a dinner for your ticket.' : 'Pick ' + n.tickets + ' dinners, one for each ticket.';
-  $('mainDay').textContent = shortDay(main());
-  $('otherDay').textContent = S.other ? shortDay(S.other) : 'A different night';
-  $('otherSub').textContent = S.other ? 'Tap to change' : 'Pick from the calendar';
+  $('nightBox').hidden = go !== 'yes'; $('nightT').hidden = $('nMain').hidden = !S.other;
+  $('nightT').textContent = S.other ? 'You’re going on ' + longDay(S.other) + ', not with the group.' : '';
+  $('nOther').textContent = S.other ? 'Pick another night' : 'We would like to go on a different night'; $('nMain').textContent = 'Go with the group on ' + shortDay(main());
   const got = meals(n), gap = n.tickets - got, box = $('check');
   let fix = '<p class="good">Every ticket has a dinner.</p>';
   if (gap) {
@@ -210,7 +207,7 @@ function draw() {
   $('ask').hidden = past || n.tickets < 3; $('pastP').hidden = !past; $('partyH').textContent = past ? 'Who else is coming?' : 'Whose names go on the tickets?';
   if (past || (S.ask && n.tickets < 3)) $('pYes').checked = true;
   const add = $('pYes').checked;
-  $('say').textContent = 'At the box office, everyone says they’re with the ' + (S.outing.booth || 'Kimzey') + ' group, then gives a last name: yours if you keep the tickets together, or their own if you add their names. Either way is fine!';
+  $('say').textContent = 'At the box office, everyone says they’re with the ' + boothName(S.outing) + ' group, then gives a last name: yours if you keep the tickets together, or their own if you add their names. Either way is fine!';
   $('say').hidden = past && !S.party.some(p => !p.off);
   $('names').hidden = !add;
   if (add) { if (!S.names) S.names = names($('names'), S.party, { order: () => S.n, mine: () => $('last').value.trim(), next: nextShow(S.outing), find, check, strict: true,
@@ -223,7 +220,7 @@ function draw() {
   $('cancel').hidden = !S.order;
 }
 $('check').onclick = e => { const b = e.target.closest('button'); if (b) { S.n[b.dataset.k] = Number(b.dataset.v); draw(); } };
-$('form').addEventListener('change', e => { if (e.target.closest('#names')) return; $('err').textContent = ''; draw(); });
+$('form').addEventListener('change', e => { if (e.target.closest('#names')) return; draw(); });
 $('pYes').addEventListener('change', () => { if (!S.party.length) S.party.push({ last: '', first: '', phone: '' }); S.names && S.names.draw(); });
 $('last').addEventListener('input', () => { S.need = ''; me(); lookMe(); });
 suggest($('last'), find, x => { $('first').value = x.first || ''; lookMe(); draw(); lookPast(); });
@@ -251,11 +248,20 @@ $('nOther').onclick = () => {
   $('calDlg').showModal();
 };
 $('calClose').onclick = () => $('calDlg').close();
-$('calDlg').addEventListener('close', () => { if (!S.other) $('nMain').checked = true; draw(); });
+$('nMain').onclick = () => { S.other = ''; draw(); $('nOther').focus(); };
+// Anything that stops an order opens in a pop-up nobody can miss.
+let back = null;
+function oops(msg, el, fixes) {
+  $('err').textContent = msg; back = el; $('oopsFix').innerHTML = fixes || ''; $('oopsOk').textContent = fixes ? 'I’ll pick them myself' : 'OK'; $('oopsOk').className = fixes ? '' : 'main';
+  if (!$('oops').open) $('oops').showModal();
+}
+$('oopsOk').onclick = () => $('oops').close();
+$('oopsFix').onclick = e => { const b = e.target.closest('button'); if (b) { S.n[b.dataset.k] = Number(b.dataset.v); draw(); back = $('check'); $('oops').close(); } };
+$('oops').addEventListener('close', () => { if (!back) return; back.scrollIntoView({ block: 'center' }); if (back.matches('input')) back.focus(); });
 $('form').onsubmit = async e => {
   e.preventDefault();
-  const going = $('goYes').checked ? 'yes' : 'no', bad = (m, el) => { $('err').textContent = m; if (el) el.focus(); };
-  if (going === 'yes' && meals(S.n) !== S.n.tickets) { bad('Your dinners don’t match your tickets yet. Fix that above, then send.'); return $('check').scrollIntoView({ block: 'center' }); }
+  const going = $('goYes').checked ? 'yes' : 'no', bad = (m, el) => oops(m, el);
+  if (going === 'yes' && meals(S.n) !== S.n.tickets) { const got = meals(S.n); return oops('You have ' + plural(S.n.tickets, 'ticket') + ' but ' + (got ? plural(got, 'dinner') : 'no dinners') + '. Each ticket needs one dinner.', $('check'), $('check').querySelector('.fix div').innerHTML); }
   if (!$('last').value.trim()) return bad('Please add your last name.', $('last'));
   if (!$('first').value.trim()) return bad('Please add your first name.', $('first'));
   const digits = $('phone').value.replace(/\D/g, '').length;
@@ -264,7 +270,7 @@ $('form').onsubmit = async e => {
   await lookMe();
   const coming = S.party.filter(p => !p.off), naming = going === 'yes' && coming.length > 0 && $('pYes').checked && !$('partyBox').hidden, wrong = naming && await S.names.problem();
   $('send').disabled = false;
-  if (wrong) { bad(wrong); return $('names').scrollIntoView({ block: 'nearest' }); }
+  if (wrong) return bad(wrong, $('names'));
   $('send').disabled = true; $('send').textContent = 'Sending…';
   try {
     S.order = await api('submit', { token: S.order && S.order.token, going, off: going === 'no' && $('off').checked, date: night(), ...S.n, party: naming ? coming.map(({ was, need, off, ...p }) => p) : [], first: $('first').value, last: $('last').value, phone: $('phone').value, note: $('gnote').value });
@@ -304,7 +310,7 @@ function fill(o) {
   $(o.going === 'yes' ? 'goYes' : 'goNo').checked = true;
   S.n = o.going === 'yes' ? { tickets: o.tickets, chicken: o.chicken, prime: o.prime, ravioli: o.ravioli } : { tickets: 2, chicken: 0, prime: 0, ravioli: 0 };
   S.party = party(o).map(p => ({ ...p, phone: phoneText(p.phone) })); S.names = null; S.ask = false; asked = ''; $(S.party.length ? 'pYes' : 'pNo').checked = true;
-  S.other = o.date && o.date !== main() ? o.date : ''; $(S.other ? 'nOther' : 'nMain').checked = true;
+  S.other = o.date && o.date !== main() ? o.date : '';
   $('first').value = o.first; $('last').value = o.last; $('phone').value = phoneText(o.phone); $('gnote').value = o.note; draw(); lookPast();
 }
 const say = t => { $('msg').textContent = t; $('msg').hidden = false; };
