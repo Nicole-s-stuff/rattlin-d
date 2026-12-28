@@ -36,7 +36,7 @@ form h2{margin-bottom:12px}
 .fix p{font-weight:600}.fix div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .say{margin-block:14px}.stub .who2{border-top:2px solid var(--line);padding:12px 18px}.who2 p+p{margin-top:6px}
 .good{margin-top:10px;color:var(--ok);font-weight:600}
-.offL{display:flex;align-items:center;gap:12px;font-weight:500;min-height:44px;margin-bottom:12px}.offL input{width:28px;height:28px;min-height:0;margin:0;flex:none;accent-color:var(--wine)}
+.offL{display:flex;align-items:center;gap:12px;font-weight:500;min-height:44px}.offL input{width:28px;height:28px;min-height:0;margin:0;flex:none;accent-color:var(--wine)}
 .who{display:grid;gap:14px}
 .sum{background:var(--sand);padding-block:22px 34px}
 .sum .row{font-size:22px}.sum .row b{font:900 46px/1 'Londrina Solid',Impact,sans-serif;color:var(--wine)}
@@ -90,10 +90,11 @@ form h2{margin-bottom:12px}
       </section>
     </div>
     <section id="whoBox" hidden><h2>Who are you?</h2><p id="noP" style="margin-bottom:12px" hidden>Please let me know your name so I won’t bug you about this show again.</p>
-      <label class="offL" id="offL" hidden><input type="checkbox" id="off"><span>Don’t worry about letting me know about future shows.</span></label><div class="who">
+      <div class="who">
       <div class="ac"><label>Last name<input id="last" autocomplete="off" maxlength="40"></label></div><p class="why" id="why" role="status" hidden></p><label>First name<input id="first" autocomplete="given-name" maxlength="40"></label>
       <label>Cell phone <small id="phOpt" hidden>Optional</small><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
-      <label>Anything Nicole should know? <small>Optional</small><textarea id="gnote" rows="2" maxlength="400"></textarea></label>
+      <label class="offL" id="offL" hidden><input type="checkbox" id="off"><span>Don’t worry about letting me know about future shows.</span></label>
+      <label id="noteL">Anything Nicole should know? <small>Optional</small><textarea id="gnote" rows="2" maxlength="400"></textarea></label>
         <button type="button" id="others" hidden>I’m ordering for someone else too</button></div>
     </section>
     <section id="partyBox" hidden><h2 id="partyH">Whose names go on the tickets?</h2>
@@ -183,7 +184,7 @@ document.querySelectorAll('.step').forEach(s => {
 function draw() {
   const go = $('goYes').checked ? 'yes' : $('goNo').checked ? 'no' : '', n = S.n;
   $('yes').hidden = go !== 'yes'; $('whoBox').hidden = $('sum').hidden = !go; $('totRow').hidden = go !== 'yes';
-  $('noP').hidden = $('phOpt').hidden = go !== 'no'; $('offL').hidden = go !== 'no' || S.v < 4;
+  $('noP').hidden = $('phOpt').hidden = go !== 'no'; $('offL').hidden = go !== 'no' || S.v < 4; $('noteL').hidden = go === 'no';
   Object.keys(n).forEach(k => $('n-' + k).textContent = n[k]);
   $('dinHelp').textContent = n.tickets === 1 ? 'Pick a dinner for your ticket.' : 'Pick ' + n.tickets + ' dinners, one for each ticket.';
   $('nightBox').hidden = go !== 'yes'; $('nightT').hidden = $('nMain').hidden = !S.other;
@@ -273,7 +274,7 @@ $('form').onsubmit = async e => {
   if (wrong) return bad(wrong, $('names'));
   $('send').disabled = true; $('send').textContent = 'Sending…';
   try {
-    S.order = await api('submit', { token: S.order && S.order.token, going, off: going === 'no' && $('off').checked, date: night(), ...S.n, party: naming ? coming.map(({ was, need, off, ...p }) => p) : [], first: $('first').value, last: $('last').value, phone: $('phone').value, note: $('gnote').value });
+    S.order = await api('submit', { token: S.order && S.order.token, going, off: going === 'no' && $('off').checked, date: night(), ...S.n, party: naming ? coming.map(({ was, need, off, ...p }) => p) : [], first: $('first').value, last: $('last').value, phone: $('phone').value, note: going === 'yes' ? $('gnote').value : '' });
     S.off = going === 'no' && $('off').checked; store.set('rd-order', S.order.token); seen = {}; done();
   } catch (x) { if (x.code === 'first') { seen = {}; lookMe(); } bad(x.message); }
   $('send').disabled = false; draw();
