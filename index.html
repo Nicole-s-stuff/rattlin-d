@@ -127,7 +127,7 @@ form h2{margin-bottom:12px}
 <dialog id="calDlg" aria-label="Pick a different night"><h2>Pick your night</h2><p id="calHelp" style="margin:4px 0 12px"></p><div id="cal"></div>
   <button type="button" id="calClose" style="width:100%;margin-top:14px">Close</button></dialog>
 
-<script src="config.js?v=2"></script><script src="shared.js?v=3"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=4"></script>
 <script>
 {
 const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0, ravioli: 0 }, other: '', party: [], names: null, v: 1, need: '' };
@@ -160,7 +160,7 @@ function details() {
 function event_(day) {
   const o = S.outing, r = S.order;
   let about = 'Dinner starts at ' + clock(o.dinner) + '. Show starts at ' + clock(o.show) + '.';
-  if (r && r.going === 'yes') about += ' You ordered ' + plural(r.tickets, 'ticket') + ': ' + mealText(r) + '. At the ticket booth, say ' + booth(o, r.last);
+  if (r && r.going === 'yes') about += ' You ordered ' + plural(r.tickets, 'ticket') + ': ' + mealText(r) + '. At the box office, say ' + booth(o, r.last);
   return { day, from: o.dinner || '18:00', to: o.end || '21:00', name: "Rattlin' D: " + (showName(o) || 'dinner and show'), about, where: o.place + ', ' + o.address };
 }
 $('calBtn').onclick = () => { const h = $('cals').hidden = !$('cals').hidden; $('calBtn').setAttribute('aria-expanded', !h); };
@@ -202,8 +202,8 @@ function draw() {
       (gap > 0 ? 'Choose ' + plural(gap, got ? 'more dinner' : 'dinner') + '.' : 'That’s ' + plural(-gap, 'dinner') + ' too many.') + '</p><div>' + b + '</div></div>';
   }
   $('partyBox').hidden = go !== 'yes' || n.tickets < 3;
-  const last = $('last').value.trim(), add = $('pYes').checked;
-  $('say').textContent = add ? 'At the ticket booth, each person will say ' + booth(S.outing, '[their last name]') : 'At the ticket booth, everyone will say ' + booth(S.outing, last || '[your last name]').replace('my last name', 'the last name');
+  const add = $('pYes').checked;
+  $('say').textContent = 'At the box office, everyone says they’re with the ' + (S.outing.booth || 'Kimzey') + ' group, then gives a last name: yours if you keep the tickets together, or their own if you add their names. Either way is fine!';
   $('names').hidden = !add;
   if (add) { if (!S.names) S.names = names($('names'), S.party, { order: () => S.n, mine: () => $('last').value.trim(), next: nextShow(S.outing), find, check, strict: true }); else if (!$('names').contains(document.activeElement)) S.names.draw(); }
   me();
@@ -253,7 +253,7 @@ $('cancel').onclick = () => done();
 function who2(o) {
   const l = party(o), rest = {}; MEALS.forEach(([k]) => rest[k] = o[k] - l.reduce((n, p) => n + p[k], 0));
   const line = (name, m) => '<p><b>' + esc(name) + '</b>: ' + plural(meals(m), 'ticket') + ' (' + mealText(m) + ')</p>';
-  return '<div class="who2">' + (l.length ? (meals(rest) ? line(fullName(o), rest) : '') + l.map(p => line(fullName(p), p)).join('') : '') + '<p>At the ticket booth, ' + (l.length ? 'each person says ' + esc(booth(S.outing, '[their last name]')) : 'say ' + esc(booth(S.outing, o.last))) + '</p></div>';
+  return '<div class="who2">' + (l.length ? (meals(rest) ? line(fullName(o), rest) : '') + l.map(p => line(fullName(p), p)).join('') : '') + '<p>At the box office, ' + (l.length ? 'each person says ' + esc(booth(S.outing, '[their last name]')) : 'say ' + esc(booth(S.outing, o.last))) + '</p></div>';
 }
 function done() {
   const o = S.order, p = S.outing, yes = o.going === 'yes', total = due(o, p.price), left = total - o.paid;

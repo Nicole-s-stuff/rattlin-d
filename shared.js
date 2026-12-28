@@ -16,7 +16,7 @@ const mealText = o => MEALS.filter(([k]) => o[k]).map(([k, n]) => o[k] + ' ' + n
 const party = o => { try { return JSON.parse(o.party || '[]'); } catch { return []; } };
 const fullName = p => [p.last, p.first].filter(Boolean).join(', ');
 const nextShow = o => o.theme === 'christmas' ? 'Valentine’s' : 'Christmas';
-const booth = (o, last) => '“My tickets are under ' + (o.booth || 'Kimzey') + ', and my last name is ' + (last || '…') + '.”';
+const booth = (o, last) => '“I’m with the ' + (o.booth || 'Kimzey') + ' group, and my last name is ' + (last || '…') + '.”';
 const store = {
   get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { } }

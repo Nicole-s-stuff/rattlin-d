@@ -86,7 +86,7 @@ dialog h2{margin-bottom:12px}summary{font-weight:600;min-height:44px;align-conte
 <dialog id="dlg"><div id="dlgIn"></div></dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=2"></script><script src="shared.js?v=3"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=4"></script>
 <script>
 {
 const S = { d: { outings: [], people: [], orders: [], texts: [] }, id: '', filter: 'all', night: '', pass: store.get('rd-pass'), seq: 0 };
@@ -336,8 +336,8 @@ const smsMany = (phones, body) => (/iPhone|iPad|Macintosh/.test(navigator.userAg
 const KINDS = {
   ask: { name: 'Do you want tickets?', to: () => quiet().filter(p => !p.mason).map(p => ({ id: p.id, name: full(p), phone: p.phone })), none: 'Everyone has answered.', msg: () => invite().replace(guestUrl, '[link]') },
   owe: { name: 'You still owe', to: () => mine().filter(o => o.going === 'yes' && left(o) > 0).map(person_), none: 'Nobody owes anything.', msg: () => "Hi! You still owe [owes] for your Rattlin' D tickets on [night]. You can pay with Venmo here: [link]" },
-  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').flatMap(o => [person_(o), ...party(o).filter(p => p.phone).map(p => ({ id: o.id + p.phone, name: fullName(p) + ' (with ' + o.last + ')', phone: p.phone, o, p }))]), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. At the ticket booth, say [booth] Directions and details: [link]',
-    all: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. At the ticket booth, say ' + booth(show(), '[your last name]') + ' Directions: [directions]' }
+  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').flatMap(o => [person_(o), ...party(o).filter(p => p.phone).map(p => ({ id: o.id + p.phone, name: fullName(p) + ' (with ' + o.last + ')', phone: p.phone, o, p }))]), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. At the box office, say [booth] Directions and details: [link]',
+    all: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. At the box office, say ' + booth(show(), '[your last name]') + ' Directions: [directions]' }
 };
 // Leaves out the tickets of anyone who gets their own text.
 function mineOnly(o) { const r = {}; MEALS.forEach(([k]) => r[k] = o[k] - party(o).filter(p => p.phone).reduce((n, p) => n + p[k], 0)); return meals(r) ? r : o; }
