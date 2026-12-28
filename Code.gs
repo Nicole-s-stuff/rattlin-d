@@ -1,0 +1,299 @@
+/**
+ * Rattlin' D group tickets: the private half of the app.
+ * Paste this whole file into script.google.com, then Deploy > New deployment > Web app,
+ * "Execute as: Me", "Who has access: Anyone".
+ * It makes its own private Google Sheet called "Rattlin' D Tickets" to keep everything in.
+ *
+ * Forgot the admin passcode? Pick resetPasscode in the menu at the top, press Run,
+ * then open the admin page and choose a new one. No orders are lost.
+ */
+const TABS = {
+  Outings: ['id', 'theme', 'titleValentine', 'titleChristmas', 'status', 'date', 'dinner', 'show', 'end', 'price', 'nights', 'deadline', 'note', 'place', 'address', 'venmo'],
+  People: ['id', 'last', 'first', 'phone'],
+  Orders: ['id', 'token', 'outing', 'created', 'updated', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'chicken', 'prime', 'free', 'paid', 'venmoTap', 'note', 'adminNote', 'person', 'source'],
+  Texts: ['id', 'outing', 'kind', 'who', 'at']
+};
+const NUMBERS = ['price', 'tickets', 'chicken', 'prime', 'free', 'paid'];
+
+function resetPasscode() { props_().deleteProperty('PASS'); }
+
+function doGet() {
+  return ContentService.createTextOutput("Rattlin' D tickets is running. Copy this page's link and give it to Claude.");
+}
+
+function doPost(e) {
+  let out;
+  try {
+    const q = JSON.parse(e.postData.contents);
+    const lock = LockService.getScriptLock();
+    lock.waitLock(25000);
+    try { out = { ok: true, data: route_(q) }; SpreadsheetApp.flush(); }
+    finally { lock.releaseLock(); }
+  } catch (err) {
+    out = { ok: false, error: String(err && err.message || err), code: err && err.code || '' };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function route_(q) {
+  const a = q.args || {};
+  if (q.fn === 'guest') return guest_(a.token);
+  if (q.fn === 'submit') return submit_(a);
+  if (q.fn === 'venmoTap') return venmoTap_(a.token);
+  if (q.fn === 'hasPasscode') return !!props_().getProperty('PASS');
+  if (q.fn === 'setPasscode') return setPasscode_(a.pass);
+  checkPass_(q.pass);
+  const admin = { load: () => 0, saveOuting: saveOuting_, saveOrder: saveOrder_, deleteOrder: x => remove_('Orders', x.id),
+    savePerson: savePerson_, deletePerson: x => remove_('People', x.id), importOld: importOld_, texted: texted_ };
+  if (!Object.prototype.hasOwnProperty.call(admin, q.fn)) fail_('Unknown request');
+  admin[q.fn](a);
+  return { outings: read_('Outings'), people: read_('People'), orders: read_('Orders'), texts: read_('Texts'), sheet: book_().getUrl() };
+}
+
+/* ---------- guests ---------- */
+
+function guest_(token) {
+  const order = token ? read_('Orders').find(o => o.token === token) : null;
+  const outings = read_('Outings');
+  const open = outings.find(o => o.status === 'open');
+  // A returning guest sees their own order until a new show opens.
+  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order) };
+  return { outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
+}
+
+function forGuest_(o) {
+  const r = {};
+  ['token', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'chicken', 'prime', 'free', 'paid', 'venmoTap', 'note'].forEach(k => r[k] = o[k]);
+  return r;
+}
+
+function submit_(a) {
+  const orders = read_('Orders');
+  const old = a.token ? orders.find(o => o.token === a.token) : null;
+  if (a.token && !old) fail_('That order was removed. Reload the page to start a new one.');
+  const outing = read_('Outings').find(o => old ? o.id === old.outing : o.status === 'open');
+  if (!outing || outing.status !== 'open') fail_('Orders are closed for this show.');
+  if (!old && orders.filter(o => o.outing === outing.id).length > 800) fail_('This form is full.');
+  const o = { last: text_(a.last, 40), first: text_(a.first, 40), phone: phone_(a.phone), note: text_(a.note, 400), going: a.going === 'yes' ? 'yes' : 'no' };
+  if (!o.last || !o.first) fail_('Please add your first and last name.');
+  if (o.going === 'yes') {
+    o.tickets = count_(a.tickets); o.chicken = count_(a.chicken); o.prime = count_(a.prime);
+    if (o.tickets < 1) fail_('Please choose how many tickets you want.');
+    if (o.chicken + o.prime !== o.tickets) fail_('The number of dinners needs to match the number of tickets.');
+    o.date = day_(a.date);
+    const nights = String(outing.nights || '').split(',').filter(String);
+    const keeps = old && old.date === o.date;
+    if (!o.date || (!keeps && o.date !== outing.date && nights.length && nights.indexOf(o.date) < 0)) fail_('Please pick one of the show nights.');
+  } else { o.tickets = o.chicken = o.prime = 0; o.date = ''; }
+  const now = new Date().toISOString();
+  o.updated = now;
+  if (old) { Object.assign(old, o); write_('Orders', old); return forGuest_(old); }
+  const row = Object.assign({ id: id_(), token: Utilities.getUuid().replace(/-/g, ''), outing: outing.id, created: now, free: 0, paid: 0, source: 'form' }, o);
+  row.person = match_(row);
+  const who = row.person && read_('People').find(p => p.id === row.person);
+  if (who && (!who.phone || !who.first)) { who.phone = who.phone || row.phone; who.first = who.first || row.first; write_('People', who); }
+  write_('Orders', row);
+  return forGuest_(row);
+}
+
+function venmoTap_(token) {
+  const o = token && read_('Orders').find(x => x.token === token);
+  if (o) { o.venmoTap = new Date().toISOString(); write_('Orders', o); }
+  return true;
+}
+
+/** Tie an order to someone on the contact list: same phone, or the only person with that last name. */
+function match_(o) {
+  const people = read_('People');
+  const plain = s => String(s).toLowerCase().replace(/[^a-z]/g, '');
+  const byPhone = o.phone && people.find(p => p.phone === o.phone);
+  if (byPhone) return byPhone.id;
+  const same = people.filter(p => plain(p.last) === plain(o.last));
+  const exact = same.filter(p => plain(p.first) === plain(o.first));
+  if (exact.length === 1) return exact[0].id;
+  return same.length === 1 && !same[0].first ? same[0].id : '';
+}
+
+/* ---------- admin ---------- */
+
+function setPasscode_(pass) {
+  if (props_().getProperty('PASS')) fail_('A passcode is already set.', 'pass');
+  if (String(pass || '').length < 6) fail_('Use at least 6 characters.');
+  const salt = Utilities.getUuid();
+  props_().setProperty('PASS', salt + ':' + hash_(salt + pass));
+  book_();
+  return true;
+}
+
+function checkPass_(pass) {
+  const saved = props_().getProperty('PASS');
+  if (!saved) fail_('Choose a passcode first.', 'pass');
+  const cache = CacheService.getScriptCache(), misses = Number(cache.get('misses') || 0);
+  if (misses >= 15) fail_('Too many wrong tries. Wait 10 minutes.', 'wait');
+  const at = saved.indexOf(':');
+  if (hash_(saved.slice(0, at) + pass) !== saved.slice(at + 1)) {
+    cache.put('misses', String(misses + 1), 600);
+    fail_('That passcode is not right.', 'pass');
+  }
+}
+
+function hash_(s) {
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8));
+}
+
+function saveOuting_(a) {
+  const all = read_('Outings');
+  const o = all.find(x => x.id === a.id) || { id: id_() };
+  if (!day_(a.date)) fail_('Pick the main date.');
+  const oldDate = o.date;
+  Object.assign(o, { theme: a.theme === 'christmas' ? 'christmas' : 'valentine', titleValentine: text_(a.titleValentine, 80), titleChristmas: text_(a.titleChristmas, 80), status: a.status === 'open' ? 'open' : 'closed', date: day_(a.date), dinner: time_(a.dinner), show: time_(a.show), end: time_(a.end),
+    price: Math.max(0, Number(a.price) || 0), nights: String(a.nights || '').split(',').filter(day_).sort().join(','), deadline: day_(a.deadline), note: text_(a.note, 500),
+    place: text_(a.place, 80), address: text_(a.address, 150), venmo: text_(a.venmo, 40).replace(/[^\w-]/g, '') });
+  if (o.status === 'open') all.forEach(x => { if (x.id !== o.id && x.status === 'open') { x.status = 'closed'; write_('Outings', x); } });
+  write_('Outings', o);
+  if (a.moveOrders && oldDate && oldDate !== o.date) read_('Orders').forEach(r => {
+    if (r.outing === o.id && r.date === oldDate) { r.date = o.date; write_('Orders', r); }
+  });
+}
+
+function saveOrder_(a) {
+  let o = a.id ? read_('Orders').find(x => x.id === a.id) : null;
+  if (a.id && !o) fail_('That order is no longer there.');
+  const isNew = !o;
+  if (isNew) o = { id: id_(), token: Utilities.getUuid().replace(/-/g, ''), outing: text_(a.outing, 40), created: new Date().toISOString(), free: 0, paid: 0, tickets: 0, chicken: 0, prime: 0, source: 'admin' };
+  ['last', 'first', 'person'].forEach(k => { if (k in a) o[k] = text_(a[k], 60); });
+  ['note', 'adminNote'].forEach(k => { if (k in a) o[k] = text_(a[k], 400); });
+  if ('phone' in a) o.phone = phone_(a.phone);
+  if ('going' in a) o.going = a.going === 'yes' ? 'yes' : 'no';
+  if ('date' in a) o.date = day_(a.date);
+  ['chicken', 'prime', 'free'].forEach(k => { if (k in a) o[k] = count_(a[k]); });
+  if (o.going === 'no') { o.chicken = o.prime = o.free = 0; o.date = ''; }
+  o.tickets = o.chicken + o.prime;
+  o.free = Math.min(o.free, o.tickets);
+  if ('paid' in a) o.paid = Math.max(0, Math.round((Number(a.paid) || 0) * 100) / 100);
+  if (!o.last && !o.first) fail_('Add a name.');
+  if (o.person === 'new') { o.person = id_(); write_('People', { id: o.person, last: o.last, first: o.first, phone: o.phone }); }
+  else if (isNew && !o.person) o.person = match_(o);
+  o.updated = new Date().toISOString();
+  write_('Orders', o);
+}
+
+function savePerson_(a) {
+  const p = (a.id && read_('People').find(x => x.id === a.id)) || { id: id_() };
+  p.last = text_(a.last, 40); p.first = text_(a.first, 40); p.phone = phone_(a.phone);
+  if (!p.last && !p.first) fail_('Add a name.');
+  write_('People', p);
+}
+
+function texted_(a) {
+  const id = [a.outing, a.kind, a.who].map(x => text_(x, 40)).join('-');
+  write_('Texts', { id: id, outing: text_(a.outing, 40), kind: text_(a.kind, 10), who: text_(a.who, 40), at: new Date().toISOString() });
+}
+
+/** Brings in names, phone numbers and the finished orders from the old spreadsheet. */
+function importOld_(a) {
+  const m = String(a.link || '').match(/[-\w]{25,}/);
+  if (!m) fail_('Paste the whole link to your spreadsheet.');
+  if (props_().getProperty('IMPORTED') === m[0]) fail_('That spreadsheet was already brought in.');
+  const old = SpreadsheetApp.openById(m[0]), sheet = old.getSheets()[0], zone = old.getSpreadsheetTimeZone();
+  const rows = sheet.getDataRange().getValues();
+  if (String(rows[1] && rows[1][1]).trim() !== 'Name') fail_('That sheet is not laid out like the Rattlin\' D one.');
+  const have = read_('People').filter(p => p.phone);
+  const outing = id_(), people = [], orders = [], tally = {};
+  rows.slice(2).forEach(r => {
+    const name = String(r[1]).trim();
+    if (!name) return;
+    const cut = name.split(','), last = cut[0].trim(), first = cut.slice(1).join(',').trim();
+    const digits = String(r[9] || '').replace(/\D/g, '').slice(-10);
+    const known = digits && have.find(p => p.phone === digits), id = known ? known.id : id_();
+    if (!known) people.push({ id: id, last: last, first: first, phone: digits });
+    const chicken = count_(r[3]), prime = count_(r[4]);
+    if (!(chicken + prime)) return;
+    const date = oldDay_(r[0], zone), now = new Date().toISOString();
+    tally[date] = (tally[date] || 0) + 1;
+    orders.push({ id: id_(), token: Utilities.getUuid().replace(/-/g, ''), outing: outing, created: now, updated: now, last: last, first: first, phone: digits, going: 'yes', date: date,
+      tickets: chicken + prime, chicken: chicken, prime: prime, free: count_(r[8]), paid: money_(r[6]), person: id, source: 'spreadsheet' });
+  });
+  const main = Object.keys(tally).sort((x, y) => tally[y] - tally[x])[0];
+  if (orders.length) {
+    const first = rows.slice(2).find(r => count_(r[3]) + count_(r[4]) > count_(r[8]) && money_(r[5]));
+    const price = first ? money_(first[5]) / (count_(first[3]) + count_(first[4]) - count_(first[8])) : 45;
+    write_('Outings', { id: outing, theme: main && main.slice(5, 7) >= '10' ? 'christmas' : 'valentine', titleValentine: 'My Funny Valentine', status: 'closed', date: main, dinner: '18:00', show: '19:00', end: '21:00', price: price, nights: '',
+      place: "Rattlin' D Playhouse", address: '505 Hope Circle, Hurricane, UT 84737', venmo: 'nkimzey' });
+  }
+  append_('People', people);
+  append_('Orders', orders);
+  props_().setProperty('IMPORTED', m[0]);
+}
+
+function oldDay_(v, zone) {
+  if (v instanceof Date) return Utilities.formatDate(v, zone, 'yyyy-MM-dd');
+  const d = new Date(String(v) + ' ' + new Date().getFullYear());
+  if (isNaN(d)) return '';
+  if (d.getTime() > Date.now() + 60 * 864e5) d.setFullYear(d.getFullYear() - 1);
+  return Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+}
+
+/* ---------- the sheet ---------- */
+
+function props_() { return PropertiesService.getScriptProperties(); }
+
+let BOOK = null;
+function book_() {
+  if (BOOK) return BOOK;
+  const id = props_().getProperty('SHEET');
+  if (id) return BOOK = SpreadsheetApp.openById(id);
+  BOOK = SpreadsheetApp.create("Rattlin' D Tickets");
+  const blank = BOOK.getSheets()[0];
+  Object.keys(TABS).forEach(name => {
+    const s = BOOK.insertSheet(name);
+    s.getRange(1, 1, 1, TABS[name].length).setValues([TABS[name]]).setFontWeight('bold');
+    s.setFrozenRows(1);
+  });
+  BOOK.deleteSheet(blank);
+  props_().setProperty('SHEET', BOOK.getId());
+  return BOOK;
+}
+
+function read_(tab) {
+  const cols = TABS[tab];
+  return book_().getSheetByName(tab).getDataRange().getValues().slice(1).filter(r => r[0] !== '').map(r => {
+    const o = {};
+    cols.forEach((c, i) => o[c] = NUMBERS.indexOf(c) >= 0 ? Number(r[i]) || 0 : r[i] === undefined ? '' : String(r[i]));
+    return o;
+  });
+}
+
+// Words are stored with a leading ' so the sheet never turns them into a date or a formula.
+function row_(tab, o) {
+  return TABS[tab].map(c => NUMBERS.indexOf(c) >= 0 ? Number(o[c]) || 0 : o[c] ? "'" + o[c] : '');
+}
+
+function write_(tab, o) {
+  const s = book_().getSheetByName(tab), n = Math.max(s.getLastRow(), 1);
+  const at = s.getRange(1, 1, n, 1).getValues().findIndex(r => String(r[0]) === o.id);
+  s.getRange(at > 0 ? at + 1 : n + 1, 1, 1, TABS[tab].length).setValues([row_(tab, o)]);
+}
+
+function append_(tab, list) {
+  if (!list.length) return;
+  const s = book_().getSheetByName(tab);
+  s.getRange(s.getLastRow() + 1, 1, list.length, TABS[tab].length).setValues(list.map(o => row_(tab, o)));
+}
+
+function remove_(tab, id) {
+  const s = book_().getSheetByName(tab);
+  const at = s.getRange(1, 1, Math.max(s.getLastRow(), 1), 1).getValues().findIndex(r => String(r[0]) === id);
+  if (at > 0) s.deleteRow(at + 1);
+}
+
+/* ---------- small helpers ---------- */
+
+function fail_(msg, code) { const e = new Error(msg); e.code = code || ''; throw e; }
+function id_() { return 'x' + Utilities.getUuid().replace(/-/g, '').slice(0, 12); }
+function text_(v, max) { return String(v == null ? '' : v).trim().slice(0, max); }
+function phone_(v) { return String(v || '').replace(/\D/g, '').slice(-10); }
+function count_(v) { return Math.min(99, Math.max(0, Math.floor(Number(v) || 0))); }
+function money_(v) { return typeof v === 'number' ? v : Number(String(v).replace(/[^\d.-]/g, '')) || 0; }
+function day_(v) { return /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : ''; }
+function time_(v) { return /^\d\d:\d\d$/.test(v || '') ? v : ''; }

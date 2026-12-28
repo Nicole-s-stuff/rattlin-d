@@ -1,0 +1,46 @@
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Londrina+Solid:wght@400;900&display=swap');
+:root{color-scheme:light;--wine:#701428;--deep:#4f0c1b;--tan:#c9bb82;--sand:#f3eed9;--ink:#2e1f25;--soft:#6a5960;--line:#dcd3bd;--pink:#d43f86;--ok:#2f6b3a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:'Londrina Solid',Impact,sans-serif;font-weight:900;line-height:1.05;margin:0;letter-spacing:.01em}
+h2{font-size:30px;color:var(--wine)}
+p{margin:0}
+a{color:var(--wine)}
+[hidden]{display:none!important}
+button,.btn{font:600 17px/1.2 Figtree,system-ui,sans-serif;min-height:48px;padding:10px 18px;border-radius:10px;border:2px solid var(--wine);background:#fff;color:var(--wine);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;text-align:center}
+button.main,.btn.main{background:var(--wine);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button.plain{border-color:transparent;background:none;text-decoration:underline;padding-inline:8px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+input,select,textarea{font:17px/1.4 Figtree,system-ui,sans-serif;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--wine);outline:0}
+label{display:block;font-weight:600}
+label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
+small{font-size:14px;color:var(--soft);font-weight:400}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.err{color:#a3122f;font-weight:600}
+.step{display:grid;grid-template-columns:52px 48px 52px;align-items:center;text-align:center}
+.step button{width:52px;height:52px;padding:0;font-size:28px;line-height:1}
+.step output{font:900 32px/1 'Londrina Solid',Impact,sans-serif}
+dialog{border:0;border-radius:18px;padding:20px;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;color:var(--ink);background:#fff}
+dialog::backdrop{background:rgba(46,31,37,.6)}
+.cal header{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;margin-bottom:8px}
+.cal header button{padding:0;border:0;font-size:26px}
+.cal header b{font:900 26px/1 'Londrina Solid',Impact,sans-serif;color:var(--wine)}
+.cal .grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.cal .grid span{font-size:14px;color:var(--soft);padding:4px 0}
+.cal .grid button{min-height:46px;padding:0;border:2px solid var(--line);font-weight:600;color:var(--ink)}
+.cal .grid button:disabled{border-color:transparent;font-weight:400}
+.cal .grid button[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.cal .grid button.key{border-color:var(--pink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* The two looks: Valentine's and Christmas */
+:root{--band:var(--wine)}
+[data-look=valentine]{--sand:#fdeaf1;--line:#ecc9d6}
+[data-look=christmas]{--band:#17452f;--sand:#eaf1e6;--line:#cbd8c6;--pink:#c22a35}
+.top{position:relative;overflow:hidden;background:#fff}
+.top>.wrap{position:relative}
+.deco svg{display:block}
+.logo{mix-blend-mode:multiply}
+[data-look=valentine] .deco{position:absolute;inset:0}
+[data-look=valentine] .deco svg{position:absolute}

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rattlin' D group tickets</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Tell Nicole if you're coming, pick your dinners and pay.">
+<meta property="og:title" content="Rattlin' D group tickets"><meta property="og:description" content="Are you coming? Pick your night and your dinners.">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="shared.css">
+<style>
+.wrap{max-width:600px;margin:auto;padding-inline:18px}
+.logo{display:block;width:min(420px,calc(100% - 64px));height:auto;margin:auto;padding-block:14px 12px}
+.show{background:var(--band);color:#fff;padding-block:24px 26px}
+.show h2{font-size:clamp(36px,10vw,52px);color:#fff}
+.top h1{text-align:center;font-size:clamp(34px,10vw,50px);color:var(--wine);padding-bottom:18px;text-wrap:balance}
+.times{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:12px;margin:18px 0;padding-block:14px;border-block:2px dashed rgba(255,255,255,.4)}
+.times b{display:block;font:900 27px/1.1 'Londrina Solid',Impact,sans-serif}
+.show address{font-style:normal;margin-bottom:16px}
+.show .btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.show .btn,.show button{border-color:#fff;background:#fff;padding-inline:10px}
+.show .note{margin-top:16px;white-space:pre-wrap}
+#cals{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#cals>*{background:none;color:#fff}
+form section{padding-block:26px;border-bottom:2px solid var(--line)}
+form h2{margin-bottom:12px}
+.pick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pick label{position:relative;margin:0}
+.pick input{position:absolute;opacity:0;inset:0;height:100%}
+.pick span{display:grid;place-content:center;text-align:center;min-height:64px;border:2px solid var(--line);border-radius:12px;padding:8px 10px}
+.pick span small{display:block}
+.pick input:checked+span{background:var(--wine);border-color:var(--wine);color:#fff}
+.pick input:checked+span small{color:#f3e7b4}
+.pick input:focus-visible+span{outline:3px solid var(--pink);outline-offset:2px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:8px;font-weight:600;font-size:18px}
+.fix{margin-top:12px;background:#fce6f0;border:2px solid var(--pink);border-radius:12px;padding:14px}
+.fix p{font-weight:600}.fix div{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.good{margin-top:10px;color:var(--ok);font-weight:600}
+.who{display:grid;gap:14px}
+.sum{background:var(--sand);padding-block:22px 34px}
+.sum .row{font-size:22px}.sum .row b{font:900 46px/1 'Londrina Solid',Impact,sans-serif;color:var(--wine)}
+.sum button{width:100%;min-height:58px;font-size:19px}
+.sum .err{margin-bottom:10px}
+#done{padding-block:28px 40px}
+.stub{border:3px solid var(--wine);border-radius:16px;margin:16px 0;overflow:hidden}
+.stub dl{margin:0;padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:6px 18px}
+.stub dt{color:var(--soft)}.stub dd{margin:0;font-weight:600;text-align:end}
+.stub .tot{border-top:3px dashed var(--wine);background:var(--sand);padding:14px 18px;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+.stub .tot b{font:900 42px/1 'Londrina Solid',Impact,sans-serif;color:var(--wine)}
+#pay .btn{width:100%;min-height:60px;font-size:20px;background:#0074de;border-color:#0074de;color:#fff}
+#pay p{margin-top:8px}
+.keep{margin-top:24px;display:grid;gap:10px}
+#msg{padding-block:50px;text-align:center;font-size:19px}
+</style></head>
+<body>
+<header class="top"><div class="deco" id="deco" aria-hidden="true"></div><div class="wrap"><img class="logo" src="logo.webp" width="760" height="266" alt="Rattlin' D Playhouse"><h1 id="title" hidden></h1></div></header>
+<div class="show" id="show" hidden><div class="wrap">
+  <h2 id="date"></h2>
+  <div class="times"><div>Dinner<b id="dinner"></b></div><div>Show<b id="showAt"></b></div><div>Tickets<b id="price"></b></div></div>
+  <address><b id="place"></b><br><span id="address"></span></address>
+  <div class="btns">
+    <a class="btn" id="dir" target="_blank" rel="noopener">Get directions</a>
+    <button type="button" id="calBtn" aria-expanded="false" aria-controls="cals">Add to calendar</button>
+    <div id="cals" hidden><a class="btn" id="gcal" target="_blank" rel="noopener">Google</a><button type="button" id="ics">Apple or Outlook</button></div>
+  </div>
+  <p class="note" id="note" hidden></p>
+</div></div>
+<p class="wrap" id="msg" role="status">Getting the show details…</p>
+
+<form id="form" novalidate hidden>
+  <div class="wrap">
+    <section><h2 id="goQ">Are you going?</h2>
+      <div class="pick" role="radiogroup" aria-labelledby="goQ">
+        <label><input type="radio" name="going" value="yes" id="goYes"><span>Yes, count me in</span></label>
+        <label><input type="radio" name="going" value="no" id="goNo"><span>Not this time</span></label></div>
+      <p id="by" style="margin-top:10px" hidden></p>
+    </section>
+    <div id="yes" hidden>
+      <section><h2 id="nightQ">Which night?</h2>
+        <div class="pick" role="radiogroup" aria-labelledby="nightQ">
+          <label><input type="radio" name="night" value="main" id="nMain" checked><span><b id="mainDay"></b><small>With the group</small></span></label>
+          <label><input type="radio" name="night" value="other" id="nOther"><span><b id="otherDay">A different night</b><small id="otherSub">Pick from the calendar</small></span></label></div>
+      </section>
+      <section><h2>Tickets and dinners</h2>
+        <div class="row"><span>How many tickets?</span><div class="step" data-n="tickets"></div></div>
+        <div class="row"><span>Chicken dinners</span><div class="step" data-n="chicken"></div></div>
+        <div class="row"><span>Prime rib dinners</span><div class="step" data-n="prime"></div></div>
+        <div id="check" aria-live="polite"></div>
+      </section>
+    </div>
+    <section id="whoBox" hidden><h2>Who are you?</h2><div class="who">
+      <div class="two"><label>First name<input id="first" autocomplete="given-name" maxlength="40"></label><label>Last name<input id="last" autocomplete="family-name" maxlength="40"></label></div>
+      <label>Cell phone<input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
+      <label>Anything Nicole should know? <small>Optional</small><textarea id="gnote" rows="2" maxlength="400"></textarea></label></div>
+    </section>
+  </div>
+  <div class="sum" id="sum" hidden><div class="wrap">
+    <div class="row" id="totRow"><span>Your total<br><small id="math"></small></span><b id="total"></b></div>
+    <p class="err" id="err" role="alert"></p>
+    <button class="main" id="send">Send my order</button>
+    <button type="button" class="plain" id="cancel" hidden>Never mind, keep my order as it was</button>
+  </div></div>
+</form>
+
+<main class="wrap" id="done" hidden>
+  <h2 id="doneH" tabindex="-1"></h2><p id="doneP"></p>
+  <div class="stub" id="stub"></div>
+  <div id="pay"><a class="btn" id="venmo" target="_blank" rel="noopener"></a><p><small id="venmoSub"></small></p></div>
+  <div class="keep"><button type="button" id="change">Change my answer</button>
+    <button type="button" id="copy">Copy my order link</button><small>Your link brings you back here from any phone, to pay later or make a change.</small></div>
+</main>
+
+<dialog id="calDlg" aria-label="Pick a different night"><h2>Pick your night</h2><p id="calHelp" style="margin:4px 0 12px"></p><div id="cal"></div>
+  <button type="button" id="calClose" style="width:100%;margin-top:14px">Close</button></dialog>
+
+<script src="config.js"></script><script src="shared.js"></script>
+<script>
+{
+const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0 }, other: '' };
+const main = () => S.outing.date, night = () => $('nOther').checked ? S.other : main();
+const nights = () => (S.outing.nights || '').split(',').filter(Boolean);
+const linkToken = (location.hash.match(/^#r=(\w{20,40})$/) || [])[1];
+
+/* show details */
+function details() {
+  const o = S.outing, day = S.order && S.order.date || o.date;
+  const name = showName(o); $('title').textContent = name; $('title').hidden = !name; dress(o.theme, $('deco'));
+  $('date').textContent = longDay(day).replace(/ (\d+)$/, '\u00a0$1');
+  $('dinner').textContent = clock(o.dinner); $('showAt').textContent = clock(o.show); $('price').textContent = money(o.price);
+  $('place').textContent = o.place; $('address').textContent = o.address;
+  const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent), to = encodeURIComponent(o.address);
+  $('dir').href = apple ? 'https://maps.apple.com/?daddr=' + to : 'https://www.google.com/maps/dir/?api=1&destination=' + to;
+  $('note').textContent = o.note; $('note').hidden = !o.note;
+  const c = event_(day), flat = t => day.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
+  $('gcal').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=America/Denver&dates=' + flat(c.from) + '/' + flat(c.to) +
+    '&text=' + encodeURIComponent(c.name) + '&details=' + encodeURIComponent(c.about) + '&location=' + encodeURIComponent(c.where);
+  $('show').hidden = false;
+}
+function event_(day) {
+  const o = S.outing, r = S.order;
+  let about = 'Dinner starts at ' + clock(o.dinner) + '. Show starts at ' + clock(o.show) + '.';
+  if (r && r.going === 'yes') about += ' You ordered ' + plural(r.tickets, 'ticket') + ': ' + r.chicken + ' chicken, ' + r.prime + ' prime rib.';
+  return { day, from: o.dinner || '18:00', to: o.end || '21:00', name: "Rattlin' D: " + (showName(o) || 'dinner and show'), about, where: o.place + ', ' + o.address };
+}
+$('calBtn').onclick = () => { const h = $('cals').hidden = !$('cals').hidden; $('calBtn').setAttribute('aria-expanded', !h); };
+$('ics').onclick = () => {
+  const c = event_(S.order && S.order.date || S.outing.date), t = x => c.day.replace(/-/g, '') + 'T' + x.replace(':', '') + '00', e = s => s.replace(/([\\,;])/g, '\\$1');
+  const zone = ['BEGIN:VTIMEZONE', 'TZID:America/Denver', 'BEGIN:DAYLIGHT', 'TZOFFSETFROM:-0700', 'TZOFFSETTO:-0600', 'TZNAME:MDT', 'DTSTART:20070311T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU', 'END:DAYLIGHT',
+    'BEGIN:STANDARD', 'TZOFFSETFROM:-0600', 'TZOFFSETTO:-0700', 'TZNAME:MST', 'DTSTART:20071104T020000', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU', 'END:STANDARD', 'END:VTIMEZONE'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Rattlin D group tickets//EN', ...zone, 'BEGIN:VEVENT', 'UID:' + S.outing.id + '-' + c.day + '@rattlin-d', 'DTSTAMP:' + new Date().toISOString().replace(/[-:]|\.\d+/g, ''),
+    'DTSTART;TZID=America/Denver:' + t(c.from), 'DTEND;TZID=America/Denver:' + t(c.to), 'SUMMARY:' + e(c.name), 'LOCATION:' + e(c.where), 'DESCRIPTION:' + e(c.about), 'END:VEVENT', 'END:VCALENDAR'];
+  const a = document.createElement('a'), u = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar' }));
+  a.href = u; a.download = 'rattlin-d.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+};
+
+/* the form */
+document.querySelectorAll('.step').forEach(s => {
+  const k = s.dataset.n, word = { tickets: 'ticket', chicken: 'chicken dinner', prime: 'prime rib dinner' }[k];
+  s.innerHTML = '<button type="button" aria-label="One less ' + word + '">&minus;</button><output id="n-' + k + '"></output><button type="button" aria-label="One more ' + word + '">+</button>';
+  const [less, more] = s.querySelectorAll('button');
+  less.onclick = () => { S.n[k] = Math.max(k === 'tickets' ? 1 : 0, S.n[k] - 1); draw(); };
+  more.onclick = () => { S.n[k] = Math.min(60, S.n[k] + 1); draw(); };
+});
+function draw() {
+  const go = $('goYes').checked ? 'yes' : $('goNo').checked ? 'no' : '', n = S.n;
+  $('yes').hidden = go !== 'yes'; $('whoBox').hidden = $('sum').hidden = !go; $('totRow').hidden = go !== 'yes';
+  Object.keys(n).forEach(k => $('n-' + k).textContent = n[k]);
+  $('mainDay').textContent = shortDay(main());
+  $('otherDay').textContent = S.other ? shortDay(S.other) : 'A different night';
+  $('otherSub').textContent = S.other ? 'Tap to change' : 'Pick from the calendar';
+  const meals = n.chicken + n.prime, gap = n.tickets - meals, box = $('check');
+  if (!gap) box.innerHTML = '<p class="good">Every ticket has a dinner.</p>';
+  else {
+    const btn = (k, v, t) => '<button type="button" data-k="' + k + '" data-v="' + v + '">' + t + '</button>';
+    let b = '';
+    if (gap > 0) b = btn('chicken', n.chicken + gap, 'Add ' + gap + ' chicken') + btn('prime', n.prime + gap, 'Add ' + gap + ' prime rib');
+    else { if (n.chicken >= -gap) b += btn('chicken', n.chicken + gap, 'Take off ' + -gap + ' chicken'); if (n.prime >= -gap) b += btn('prime', n.prime + gap, 'Take off ' + -gap + ' prime rib'); }
+    if (meals) b += btn('tickets', meals, 'Change to ' + plural(meals, 'ticket'));
+    box.innerHTML = '<div class="fix"><p>' + (meals ? 'You have ' + plural(n.tickets, 'ticket') + ' but ' + plural(meals, 'dinner') + '. ' : '') +
+      (gap > 0 ? 'Choose ' + plural(gap, meals ? 'more dinner' : 'dinner') + '.' : 'That’s ' + plural(-gap, 'dinner') + ' too many.') + '</p><div>' + b + '</div></div>';
+  }
+  const free = S.order ? S.order.free : 0, paid = S.order ? S.order.paid : 0, total = due({ tickets: n.tickets, free }, S.outing.price);
+  $('total').textContent = money(total);
+  $('math').textContent = plural(n.tickets, 'ticket') + ' at ' + money(S.outing.price) + (free ? ', ' + Math.min(free, n.tickets) + ' free' : '') + (paid ? '. You already paid ' + money(paid) + '.' : '');
+  $('send').textContent = S.order ? 'Save my changes' : go === 'no' ? 'Send my answer' : 'Send my order';
+  $('cancel').hidden = !S.order;
+}
+$('check').onclick = e => { const b = e.target.closest('button'); if (b) { S.n[b.dataset.k] = Number(b.dataset.v); draw(); } };
+$('form').addEventListener('change', () => { $('err').textContent = ''; draw(); });
+$('nOther').onclick = () => {
+  const list = nights(), today = toDay(new Date());
+  $('calHelp').textContent = list.length ? 'These are the nights you can choose. The group is going ' + shortDay(main()) + '.' : 'The group is going ' + shortDay(main()) + '. Nicole will check that there is a show the night you pick.';
+  calendar($('cal'), S.other || list.find(d => d >= today) || main(), { can: d => d >= today && d !== main() && (!list.length || list.includes(d)), marked: main(), chosen: d => d === S.other,
+    pick: d => { S.other = d; $('calDlg').close(); draw(); } });
+  $('calDlg').showModal();
+};
+$('calClose').onclick = () => $('calDlg').close();
+$('calDlg').addEventListener('close', () => { if (!S.other) $('nMain').checked = true; draw(); });
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const going = $('goYes').checked ? 'yes' : 'no', bad = (m, el) => { $('err').textContent = m; if (el) el.focus(); };
+  if (going === 'yes' && S.n.chicken + S.n.prime !== S.n.tickets) { bad('Your dinners don’t match your tickets yet. Fix that above, then send.'); return $('check').scrollIntoView({ block: 'center' }); }
+  if (!$('first').value.trim()) return bad('Please add your first name.', $('first'));
+  if (!$('last').value.trim()) return bad('Please add your last name.', $('last'));
+  if ($('phone').value.replace(/\D/g, '').length < 10) return bad('Please add your cell phone number with the area code.', $('phone'));
+  $('send').disabled = true; $('send').textContent = 'Sending…';
+  try {
+    S.order = await api('submit', { token: S.order && S.order.token, going, date: night(), ...S.n, first: $('first').value, last: $('last').value, phone: $('phone').value, note: $('gnote').value });
+    store.set('rd-order', S.order.token); done();
+  } catch (x) { bad(x.message); }
+  $('send').disabled = false; draw();
+};
+$('cancel').onclick = () => done();
+
+/* after sending */
+function done() {
+  const o = S.order, p = S.outing, yes = o.going === 'yes', total = due(o, p.price), left = total - o.paid;
+  $('form').hidden = true; $('done').hidden = false; $('msg').hidden = true; details();
+  $('doneH').textContent = yes ? 'You’re on the list, ' + o.first + '!' : 'Thanks for letting us know, ' + o.first + '.';
+  $('doneP').textContent = yes ? (left > 0 ? 'Nicole has your order. The last step is paying.' : 'Nicole has your order.') : 'We’ll miss you. If plans change, you can change your answer below.';
+  $('stub').hidden = !yes;
+  $('stub').innerHTML = '<dl>' + [['Night', longDay(o.date)], ['Tickets', o.tickets + (o.free ? ' (' + o.free + ' free)' : '')], ['Chicken', o.chicken], ['Prime rib', o.prime], ...(o.paid ? [['Total', money(total)], ['Paid', money(o.paid)]] : [])]
+    .map(r => '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl><div class="tot"><span>' + (left > 0 ? 'You owe' : 'All paid, thank you') + '</span><b>' + money(Math.max(0, left)) + '</b></div>';
+  $('pay').hidden = !(yes && left > 0 && p.venmo);
+  $('venmo').textContent = 'Pay ' + money(left) + ' with Venmo';
+  $('venmo').href = 'https://venmo.com/' + encodeURIComponent(p.venmo) + '?txn=pay&amount=' + left.toFixed(2) + '&note=' + encodeURIComponent("Rattlin' D tickets, " + o.first + ' ' + o.last);
+  $('venmoSub').textContent = 'Pays @' + p.venmo + '. ' + (o.venmoTap ? 'You opened Venmo already. Nicole will mark you paid once she sees it come through.' : 'Nicole will mark you paid once she sees it come through.');
+  $('change').hidden = p.status !== 'open';
+}
+$('venmo').onclick = () => { S.order = { ...S.order, venmoTap: new Date().toISOString() }; api('venmoTap', { token: S.order.token }, '', true).catch(() => { }); setTimeout(done, 400); };
+$('change').onclick = () => { fill(S.order); $('done').hidden = true; $('form').hidden = false; $('form').scrollIntoView(); };
+$('copy').onclick = async () => {
+  const url = location.href.split('#')[0] + '#r=' + S.order.token;
+  if (await copyText(url)) { $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy my order link', 2000); } else location.hash = 'r=' + S.order.token;
+};
+function fill(o) {
+  $(o.going === 'yes' ? 'goYes' : 'goNo').checked = true;
+  S.n = o.going === 'yes' ? { tickets: o.tickets, chicken: o.chicken, prime: o.prime } : { tickets: 2, chicken: 0, prime: 0 };
+  S.other = o.date && o.date !== main() ? o.date : ''; $(S.other ? 'nOther' : 'nMain').checked = true;
+  $('first').value = o.first; $('last').value = o.last; $('phone').value = phoneText(o.phone); $('gnote').value = o.note; draw();
+}
+const say = t => { $('msg').textContent = t; $('msg').hidden = false; };
+
+(async () => {
+  try {
+    const r = await api('guest', { token: linkToken || store.get('rd-order') });
+    if (linkToken && r.order) store.set('rd-order', linkToken);
+    if (!r.outing) return say('There’s no show to sign up for right now. Nicole will send this link again when the next one is set.');
+    S.outing = r.outing; S.order = r.order; $('msg').hidden = true; details();
+    if (r.order) return done();
+    if (r.me) { $('first').value = r.me.first; $('last').value = r.me.last; $('phone').value = phoneText(r.me.phone); }
+    if (r.outing.deadline) { $('by').textContent = 'Please answer by ' + longDay(r.outing.deadline) + '.'; $('by').hidden = false; }
+    $('form').hidden = false; draw();
+  } catch (x) { say(x.message); }
+})();
+}
+</script></body></html>

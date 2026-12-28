@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rattlin' D admin</title>
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rattlin' D">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="shared.css">
+<style>
+.wrap{max-width:860px;margin:auto;padding-inline:16px}
+.logo{display:block;width:min(250px,60%);height:auto;margin:auto;padding-block:12px 6px}
+.top h1{text-align:center;font-size:30px;color:var(--wine);padding-bottom:12px}
+.bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-bottom:12px}
+.bar button{padding-inline:14px}#text,#which{grid-column:1/-1}#fY{display:grid;gap:8px}
+.tx{list-style:none;padding:0;margin:0}.tx li{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:2px solid var(--line);padding-block:8px}.tx small{display:block}.tx .btn{padding-inline:14px;flex:none}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--wine);border-radius:12px;overflow:hidden;margin-bottom:14px}
+.seg button{border:0;border-radius:0;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--wine);color:#fff}
+.tally{background:var(--band);color:#fff;padding-block:18px 20px}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.big b,.cash b{display:block;font:900 clamp(40px,13vw,64px)/1 'Londrina Solid',Impact,sans-serif}
+.cash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px;padding-top:14px;border-top:2px dashed rgba(255,255,255,.4)}
+.cash b{font-size:clamp(26px,7.5vw,36px)}
+.tally p{margin-top:10px}
+.nights{width:100%;border-collapse:collapse;margin-block:14px 4px}
+.nights th{font-size:14px;font-weight:600;color:var(--soft);text-align:end;padding:4px 6px}
+.nights th:first-child,.nights td:first-child{text-align:start}
+.nights td{border-top:2px solid var(--line);text-align:end;font-weight:600;padding:0 6px;height:50px;font-variant-numeric:tabular-nums}
+.nights tr.on td{background:var(--sand)}
+.nights button{border:0;background:none;padding:0;text-align:start;justify-content:flex-start;text-decoration:underline;width:100%}
+.look{background:#fff3c9;border:2px solid #d9b545;border-radius:12px;padding:12px 14px;margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:16px -16px 10px;padding:4px 16px}
+.chips button{flex:none;min-height:44px;border-radius:24px;border-color:var(--line);color:var(--ink);padding-inline:16px;font-size:16px}
+.chips button[aria-pressed=true]{background:var(--wine);border-color:var(--wine);color:#fff}
+.find{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:6px}
+#list{list-style:none;margin:0;padding:0 0 110px}
+#list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;border-bottom:2px solid var(--line);padding-block:10px}
+#list .open{border:0;background:none;text-align:start;display:block;padding:0;color:var(--ink);font-weight:400;width:100%}
+#list .open b{font-size:19px;display:block}
+#list .open span{display:block;font-size:16px;color:var(--soft)}
+#list .open .tag{color:var(--ink);font-weight:600}
+.paid{display:grid;justify-items:center;font-size:14px;font-weight:600;gap:2px;min-width:74px;cursor:pointer;text-align:center}
+.paid input{width:32px;height:32px;min-height:0;margin:0;accent-color:var(--ok)}
+.owes{color:#a3122f}.ok{color:var(--ok)}
+.acts{display:flex;gap:8px}.acts>*{padding-inline:14px;min-height:44px}
+.empty{padding-block:28px;color:var(--soft);display:block!important}
+.add{position:fixed;inset:auto 0 0;padding:10px 16px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#fff 30%)}
+.add button{display:flex;width:min(420px,100%);margin:auto;min-height:56px}
+dialog form,dialog .body{display:grid;gap:14px}
+dialog h2{margin-bottom:12px}
+.foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:600}
+.box{background:var(--sand);border-radius:12px;padding:12px 14px;display:grid;gap:8px}
+#toast{position:fixed;inset:auto 16px 84px;margin:auto;width:fit-content;max-width:calc(100% - 32px);background:var(--ink);color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:12px;z-index:5}
+#toast button{min-height:40px;border:0;background:none;color:#fbd3e3;text-decoration:underline}
+#gate{max-width:420px;padding-block:20px 60px;display:grid;gap:14px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:600;padding:0;margin-bottom:4px}
+</style></head>
+<body>
+<header class="top"><div class="deco" id="deco" aria-hidden="true"></div><div class="wrap"><img class="logo" src="logo.webp" width="760" height="266" alt="Rattlin' D Playhouse"><h1 id="name">Admin</h1></div></header>
+
+<form class="wrap" id="gate" hidden><h2 id="gateH"></h2><p id="gateP"></p>
+  <label id="passL">Passcode<input id="pass" type="password" autocomplete="current-password"></label>
+  <button class="main" id="passGo">Open</button><p class="err" id="gateErr" role="alert"></p></form>
+
+<div id="app" hidden>
+  <div class="wrap">
+    <div class="bar"><select id="which" aria-label="Which show"></select><button type="button" id="edit">Details</button><button type="button" id="share">Share</button><button type="button" id="text" class="main">Text people</button></div>
+    <div class="seg" id="seg" role="group" aria-label="Look of the pages"><button type="button" data-t="valentine">Valentine’s</button><button type="button" data-t="christmas">Christmas</button></div>
+  </div>
+  <div class="tally"><div class="wrap">
+    <div class="big"><div>Tickets<b id="tT"></b></div><div>Chicken<b id="tC"></b></div><div>Prime rib<b id="tP"></b></div></div>
+    <div class="cash"><div>Total<b id="mT"></b></div><div>Paid<b id="mP"></b></div><div>Still owed<b id="mO"></b></div></div>
+    <p id="tNote"></p></div></div>
+  <div class="wrap">
+    <table class="nights" id="nights"></table>
+    <div class="look" id="look" hidden><span id="lookT"></span><button type="button" id="lookB">Show them</button></div>
+    <div class="chips" id="chips"></div>
+    <div class="find"><input id="q" type="search" placeholder="Search names" aria-label="Search names">
+      <select id="sort" aria-label="Sort by"><option value="name">Sort: A to Z</option><option value="date">Sort: night</option><option value="owes">Sort: owes most</option><option value="tickets">Sort: most tickets</option><option value="new">Sort: newest answer</option></select></div>
+    <ul id="list"></ul>
+  </div>
+  <div class="add"><button type="button" class="main" id="add">Add an order myself</button></div>
+</div>
+
+<dialog id="dlg"><div id="dlgIn"></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script src="config.js"></script><script src="shared.js"></script>
+<script>
+{
+const S = { d: { outings: [], people: [], orders: [], texts: [] }, id: '', filter: 'all', night: '', pass: store.get('rd-pass'), seq: 0 };
+const guestUrl = new URL('./', location.href).href.split('#')[0];
+const show = () => S.d.outings.find(o => o.id === S.id);
+const full = p => [p.last, p.first].filter(Boolean).join(', ');
+const owed = o => due(o, show().price), left = o => owed(o) - o.paid;
+const mine = () => S.d.orders.filter(o => o.outing === S.id);
+const quiet = () => { const seen = new Set(mine().map(o => o.person)); return S.d.people.filter(p => !seen.has(p.id)); };
+const tapped = o => o.going === 'yes' && o.venmoTap && left(o) > 0;
+const when = s => new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const sms = (phone, body) => 'sms:' + phone + '?&body=' + encodeURIComponent(body);
+
+function toast(text, undo) {
+  $('toast').innerHTML = '<span></span>' + (undo ? '<button type="button">Undo</button>' : ''); $('toast').firstChild.textContent = text;
+  if (undo) $('toast').lastChild.onclick = () => { $('toast').hidden = true; undo(); };
+  $('toast').hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').hidden = true, undo ? 7000 : 4000);
+}
+async function run(fn, args) {
+  const n = ++S.seq;
+  const d = await api(fn, args || {}, S.pass, true);
+  if (n === S.seq) { S.d = d; if (!show()) S.id = (d.outings.find(o => o.status === 'open') || [...d.outings].sort((a, b) => b.date.localeCompare(a.date))[0] || {}).id || ''; draw(); }
+}
+const tryRun = (fn, args) => run(fn, args).catch(e => { toast(e.message); if (e.code === 'pass') gate(); else draw(); });
+
+/* passcode */
+async function gate(msg) {
+  $('app').hidden = true; $('gate').hidden = false; $('gateErr').textContent = msg || '';
+  if (!window.API_URL) { $('gateH').textContent = 'Almost ready'; $('gateP').textContent = 'This page still needs its Google link.'; $('passL').hidden = $('passGo').hidden = true; return; }
+  try {
+    const has = await api('hasPasscode');
+    S.fresh = !has; $('gateH').textContent = has ? 'Hi, Nicole' : 'Choose a passcode';
+    $('gateP').textContent = has ? 'Enter your passcode to see the orders.' : 'At least 6 characters. This is what keeps everyone else out of your list.';
+    $('passGo').textContent = has ? 'Open' : 'Save my passcode'; $('pass').autocomplete = has ? 'current-password' : 'new-password';
+  } catch (e) { $('gateErr').textContent = e.message; }
+}
+$('gate').onsubmit = async e => {
+  e.preventDefault(); $('passGo').disabled = true; $('gateErr').textContent = '';
+  try {
+    const p = $('pass').value;
+    if (S.fresh) { await api('setPasscode', { pass: p }); S.fresh = false; }
+    S.pass = p; await run('load'); store.set('rd-pass', p); $('pass').value = '';
+  } catch (x) { $('gateErr').textContent = x.message; }
+  $('passGo').disabled = false;
+};
+
+/* main screen */
+const FILTERS = [['all', 'Everyone'], ['yes', 'Going'], ['no', 'Not going'], ['quiet', 'No answer yet'], ['owes', 'Not paid'], ['paid', 'Paid'], ['venmo', 'Opened Venmo']];
+const inFilter = (o, f) => f === 'all' || (f === 'yes' || f === 'no' ? o.going === f : o.going === 'yes' && (f === 'owes' ? left(o) > 0 : f === 'paid' ? left(o) <= 0 : f === 'venmo' ? tapped(o) : false));
+function draw() {
+  $('gate').hidden = true; $('app').hidden = false;
+  const o = show(), all = S.d.outings;
+  if (!o) { $('app').hidden = true; dress('valentine', $('deco')); return outingForm(null); }
+  dress(o.theme, $('deco')); $('name').textContent = showName(o) || longDay(o.date);
+  $('which').innerHTML = [...all].sort((a, b) => b.date.localeCompare(a.date)).map(x => '<option value="' + esc(x.id) + '">' + esc(toDate(x.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })) + (x.status === 'open' ? ' (open)' : ' (closed)') + '</option>').join('') + '<option value="+">Start a new show…</option>';
+  $('which').value = o.id;
+  $('seg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === o.theme));
+  const going = mine().filter(x => x.going === 'yes'), dates = [...new Set([o.date, ...going.map(x => x.date)])].sort();
+  if (S.night && !dates.includes(S.night)) S.night = '';
+  const sum = (list, f) => list.reduce((n, x) => n + f(x), 0), set = going.filter(x => !S.night || x.date === S.night);
+  $('tT').textContent = sum(set, x => x.tickets); $('tC').textContent = sum(set, x => x.chicken); $('tP').textContent = sum(set, x => x.prime);
+  $('mT').textContent = money(sum(set, owed)); $('mP').textContent = money(sum(set, x => x.paid)); $('mO').textContent = money(sum(set, x => Math.max(0, left(x))));
+  const over = sum(set, x => Math.max(0, -left(x)));
+  $('tNote').textContent = (S.night ? 'Just ' + shortDay(S.night) + '. ' : '') + (over ? money(over) + ' was paid extra.' : ''); $('tNote').hidden = !$('tNote').textContent;
+  const line = (d, list) => '<tr' + (S.night === d ? ' class="on"' : '') + '><td><button type="button" data-d="' + d + '">' + (d ? shortDay(d) + (d === o.date ? ' (main)' : '') : 'All nights') + '</button></td><td>' + sum(list, x => x.tickets) + '</td><td>' + sum(list, x => x.chicken) + '</td><td>' + sum(list, x => x.prime) + '</td></tr>';
+  $('nights').innerHTML = '<thead><tr><th>Night</th><th>Tickets</th><th>Chicken</th><th>Prime rib</th></tr></thead><tbody>' + dates.map(d => line(d, going.filter(x => x.date === d))).join('') + (dates.length > 1 ? line('', going) : '') + '</tbody>';
+  const t = going.filter(tapped).length;
+  $('look').hidden = !t || S.filter === 'venmo'; $('lookT').textContent = plural(t, 'person', 'people') + ' opened Venmo. See if the payment came through.';
+  $('chips').innerHTML = FILTERS.map(([k, n]) => '<button type="button" data-f="' + k + '" aria-pressed="' + (S.filter === k) + '">' + n + ' ' + (k === 'quiet' ? quiet().length : mine().filter(x => inFilter(x, k) && (!S.night || x.date === S.night)).length) + '</button>').join('');
+  list();
+}
+function list() {
+  const q = $('q').value.trim().toLowerCase(), hit = x => full(x).toLowerCase().includes(q) || (x.first + ' ' + x.last).toLowerCase().includes(q), az = (a, b) => full(a).localeCompare(full(b));
+  if (S.filter === 'quiet') {
+    const l = quiet().filter(hit).sort(az);
+    $('list').innerHTML = l.map(p => '<li><button type="button" class="open" data-p="' + esc(p.id) + '"><b>' + esc(full(p)) + '</b><span>' + esc(phoneText(p.phone) || 'No phone number') + '</span></button><div class="acts">' +
+      (p.phone && show().status === 'open' ? '<a class="btn" href="' + esc(sms(p.phone, invite())) + '">Text</a>' : '') + '<button type="button" data-for="' + esc(p.id) + '">Add</button></div></li>').join('') +
+      '<li class="empty">' + (l.length ? '' : q ? 'No one by that name. ' : 'Everyone on your contact list has answered. ') + '<button type="button" data-p="">Add a contact</button></li>';
+    return;
+  }
+  const by = { name: az, date: (a, b) => (a.date || '9').localeCompare(b.date || '9') || az(a, b), owes: (a, b) => left(b) - left(a) || az(a, b), tickets: (a, b) => b.tickets - a.tickets || az(a, b), new: (a, b) => b.updated.localeCompare(a.updated) };
+  const same = {}; mine().forEach(o => { if (o.phone) same[o.phone] = (same[o.phone] || 0) + 1; });
+  const l = mine().filter(o => inFilter(o, S.filter) && (!S.night || o.date === S.night) && hit(o)).sort(by[$('sort').value]);
+  $('list').innerHTML = l.map(o => {
+    const yes = o.going === 'yes', x = left(o);
+    return '<li><button type="button" class="open" data-o="' + esc(o.id) + '"><b>' + esc(full(o)) + '</b>' + (yes ? '<span>' + esc(shortDay(o.date) || 'No night picked') + (o.date === show().date ? '' : ' (different night)') + '</span><span>' + plural(o.tickets, 'ticket') + ': ' + o.chicken + ' chicken, ' + o.prime + ' prime rib' + (o.free ? ', ' + o.free + ' free' : '') + '</span>' : '<span>Not going</span>') +
+      (tapped(o) ? '<span class="tag">Opened Venmo ' + esc(when(o.venmoTap)) + '</span>' : '') + (o.note ? '<span class="tag">“' + esc(o.note) + '”</span>' : '') + (o.adminNote ? '<span>' + esc(o.adminNote) + '</span>' : '') +
+      (o.source === 'form' && same[o.phone] > 1 ? '<span class="tag">Same phone as another order</span>' : '') + '</button>' +
+      (yes && owed(o) ? '<label class="paid"><input type="checkbox" data-pay="' + esc(o.id) + '"' + (x <= 0 ? ' checked' : '') + ' aria-label="Paid, ' + esc(full(o)) + '"><span class="' + (x > 0 ? 'owes' : 'ok') + '">' + (x > 0 ? 'Owes ' + money(x) : x < 0 ? money(-x) + ' extra' : 'Paid ' + money(o.paid)) + '</span></label>' : yes ? '<span class="paid ok">Free</span>' : '') + '</li>';
+  }).join('') || '<li class="empty">' + (q ? 'No one by that name.' : mine().length ? 'No one here.' : 'No answers yet. Tap Share to send out the link.') + '</li>';
+}
+const invite = () => { const o = show(), n = showName(o); return "Rattlin' D" + (n ? ' "' + n + '"' : '') + ' is ' + longDay(o.date) + '! Dinner is at ' + clock(o.dinner) + ', show at ' + clock(o.show) + '. Tickets are ' + money(o.price) + '. Tell me if you want to come and pick your dinners here: ' + guestUrl; };
+
+$('chips').onclick = e => { const b = e.target.closest('button'); if (b) { S.filter = b.dataset.f; const x = $('chips').scrollLeft; draw(); $('chips').scrollLeft = x; } };
+$('nights').onclick = e => { const b = e.target.closest('button'); if (b) { S.night = b.dataset.d; draw(); } };
+$('lookB').onclick = () => { S.filter = 'venmo'; S.night = ''; draw(); };
+$('q').oninput = $('sort').onchange = list;
+$('which').onchange = () => { if ($('which').value === '+') { $('which').value = S.id; return outingForm(null); } S.id = $('which').value; S.night = ''; S.filter = 'all'; draw(); };
+$('seg').onclick = e => { const b = e.target.closest('button'), o = show(); if (!b || b.dataset.t === o.theme) return; o.theme = b.dataset.t; draw(); tryRun('saveOuting', o); if (!showName(o)) toast('Add the show’s name in Details when you know it.'); };
+$('edit').onclick = () => outingForm(show()); $('add').onclick = () => orderForm(null);
+$('list').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if ('o' in b.dataset) orderForm(S.d.orders.find(o => o.id === b.dataset.o));
+  if ('p' in b.dataset) personForm(S.d.people.find(p => p.id === b.dataset.p));
+  if ('for' in b.dataset) orderForm(null, S.d.people.find(p => p.id === b.dataset.for));
+};
+$('list').onchange = e => {
+  const id = e.target.dataset.pay; if (!id) return;
+  const o = S.d.orders.find(x => x.id === id), was = o.paid, name = [o.first, o.last].filter(Boolean).join(' ');
+  o.paid = e.target.checked ? owed(o) : 0; draw(); tryRun('saveOrder', { id, paid: o.paid });
+  toast(name + (o.paid ? ' marked paid' : ' marked not paid'), () => { const c = S.d.orders.find(x => x.id === id); if (c) c.paid = was; draw(); tryRun('saveOrder', { id, paid: was }); });
+};
+
+/* pop-up forms */
+function open_(html, label) { $('dlgIn').innerHTML = html; $('dlg').setAttribute('aria-label', label); if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; $('dlgIn').querySelectorAll('[data-x]').forEach(b => b.onclick = () => $('dlg').close()); }
+const F = (id, label, val, attrs) => '<label>' + label + '<input id="' + id + '" value="' + esc(val) + '" ' + (attrs || '') + '></label>';
+const foot = save => '<p class="err" id="dErr" role="alert"></p><div class="foot"><button type="button" data-x>Cancel</button><button class="main" id="dSave">' + save + '</button></div>';
+function submit(fn, args, after) {
+  $('dSave').disabled = true;
+  run(fn, args).then(() => { $('dlg').close(); after && after(); }).catch(x => { $('dErr').textContent = x.message; $('dSave').disabled = false; });
+}
+function sure(id, text, go) { const b = $(id); if (b) b.onclick = () => { if (b.dataset.on) go(); else { b.dataset.on = 1; b.textContent = text; } }; }
+
+function orderForm(o, person) {
+  const n = o || { last: person ? person.last : '', first: person ? person.first : '', phone: person ? person.phone : '', going: 'yes', date: show().date, chicken: 0, prime: 0, free: 0, paid: 0, note: '', adminNote: '', person: person ? person.id : '' };
+  const c = { chicken: n.chicken, prime: n.prime, free: n.free }, step = (k, t) => '<div class="row"><span>' + t + '</span><div class="step" data-k="' + k + '"><button type="button" aria-label="Less">&minus;</button><output></output><button type="button" aria-label="More">+</button></div></div>';
+  const link = o && guestUrl + '#r=' + o.token;
+  open_('<h2>' + (o ? 'Change this order' : 'Add an order') + '</h2><form id="dF"><div class="two">' + F('fL', 'Last name', n.last) + F('fF', 'First name', n.first) + '</div>' + F('fP', 'Cell phone', phoneText(n.phone), 'type="tel"') +
+    '<div class="two"><label>Going?<select id="fG"><option value="yes">Yes</option><option value="no">No</option></select></label>' + F('fD', 'Night', n.date, 'type="date"') + '</div><div id="fY">' + step('chicken', 'Chicken') + step('prime', 'Prime rib') + step('free', 'Free tickets') +
+    '<div class="box"><div class="row"><span id="fT"></span></div><label>Amount paid<input id="fA" type="number" inputmode="decimal" min="0" step="0.01" value="' + (n.paid || '') + '"></label></div></div>' +
+    (n.note ? '<p>Their note: “' + esc(n.note) + '”</p>' : '') + '<label>My note <small>Only you see this</small><input id="fN" value="' + esc(n.adminNote) + '" maxlength="400"></label>' +
+    '<label>On my contact list as<select id="fC"><option value="">No one</option>' + (n.person ? '' : '<option value="new"' + (o ? '' : ' selected') + '>Add as a new contact</option>') + [...S.d.people].sort((a, b) => full(a).localeCompare(full(b))).map(p => '<option value="' + esc(p.id) + '">' + esc(full(p) + (p.phone ? ' ' + phoneText(p.phone) : '')) + '</option>').join('') + '</select></label>' +
+    (o && o.phone ? '<a class="btn" href="' + esc(sms(o.phone, "Here's your Rattlin' D order" + (left(o) > 0 ? '. You owe ' + money(left(o)) + ', and you can pay with Venmo here: ' : ': ') + link)) + '">Text them their order' + (left(o) > 0 ? ' and pay link' : '') + '</a>' : '') +
+    foot('Save') + (o ? '<button type="button" class="plain" id="dDel">Delete this order</button>' : '') + '</form>', 'Order');
+  $('fG').value = n.going; if (n.person) $('fC').value = n.person;
+  const upd = () => {
+    const t = c.chicken + c.prime; c.free = Math.min(c.free, t); $('fY').hidden = $('fG').value === 'no'; $('fD').parentElement.hidden = $('fG').value === 'no';
+    document.querySelectorAll('#dF .step').forEach(s => s.querySelector('output').textContent = c[s.dataset.k]);
+    $('fT').textContent = plural(t, 'ticket') + ', total ' + money(due({ tickets: t, free: c.free }, show().price));
+  };
+  document.querySelectorAll('#dF .step').forEach(s => { const [a, b] = s.querySelectorAll('button'), k = s.dataset.k; a.onclick = () => { c[k] = Math.max(0, c[k] - 1); upd(); }; b.onclick = () => { c[k]++; upd(); }; });
+  $('fG').onchange = upd; upd();
+  sure('dDel', 'Tap again to delete for good', () => submit('deleteOrder', { id: o.id }));
+  $('dF').onsubmit = e => {
+    e.preventDefault(); const going = $('fG').value;
+    if (going === 'yes' && !(c.chicken + c.prime)) return $('dErr').textContent = 'Add at least one dinner.';
+    if (going === 'yes' && !$('fD').value) return $('dErr').textContent = 'Pick a night.';
+    submit('saveOrder', { id: o && o.id, outing: S.id, last: $('fL').value, first: $('fF').value, phone: $('fP').value, going, date: $('fD').value, ...c, paid: $('fA').value, adminNote: $('fN').value, person: $('fC').value });
+  };
+}
+function personForm(p) {
+  p = p || { last: '', first: '', phone: '' };
+  open_('<h2>' + (p.id ? 'Change this contact' : 'Add a contact') + '</h2><form id="dF"><div class="two">' + F('pL', 'Last name', p.last) + F('pF', 'First name', p.first) + '</div>' + F('pP', 'Cell phone', phoneText(p.phone), 'type="tel"') + foot('Save') +
+    (p.id ? '<button type="button" class="plain" id="dDel">Remove from my contacts</button>' : '') + '</form>', 'Contact');
+  sure('dDel', 'Tap again to remove', () => submit('deletePerson', { id: p.id }));
+  $('dF').onsubmit = e => { e.preventDefault(); submit('savePerson', { id: p.id, last: $('pL').value, first: $('pF').value, phone: $('pP').value }); };
+}
+function outingForm(o) {
+  const last = [...S.d.outings].sort((a, b) => b.date.localeCompare(a.date))[0], first = !last;
+  const n = o ? { ...o } : { dinner: '18:00', show: '19:00', end: '21:00', price: 45, place: "Rattlin' D Playhouse", address: '505 Hope Circle, Hurricane, UT 84737', venmo: 'nkimzey', titleValentine: 'My Funny Valentine', titleChristmas: '', ...last, id: '', theme: last && last.theme === 'valentine' ? 'christmas' : 'valentine', date: '', nights: '', deadline: '', note: '', status: 'open' };
+  let nights = (n.nights || '').split(',').filter(Boolean);
+  open_('<h2>' + (o ? 'Show details' : first ? 'Set up your first show' : 'Start a new show') + '</h2>' +
+    (S.d.people.length ? '' : '<div class="box" style="margin-bottom:16px"><b>Bring in your old spreadsheet?</b><small>It copies your names, phone numbers and last orders. Paste its link.</small><input id="impL" type="url" placeholder="https://docs.google.com/…" aria-label="Spreadsheet link"><button type="button" id="impB">Bring it in</button><p class="err" id="impE" role="alert"></p></div>') +
+    '<form id="dF"><label>Look<select id="oT"><option value="valentine">Valentine’s</option><option value="christmas">Christmas</option></select></label>' + F('oN', 'Name of the show', '', 'maxlength="80"') + F('oD', 'Main date', n.date, 'type="date" required') +
+    (o && mine().some(x => x.date === o.date) ? '<label class="row" id="mvL" hidden style="justify-content:flex-start"><input type="checkbox" id="mv" checked style="width:28px;height:28px;min-height:0;margin:0"><span>Move everyone on the old main date too</span></label>' : '') +
+    '<div class="two">' + F('oA', 'Dinner', n.dinner, 'type="time"') + F('oB', 'Show', n.show, 'type="time"') + F('oC', 'Ends about', n.end, 'type="time"') + F('oP', 'Ticket price', n.price, 'type="number" inputmode="decimal" min="0" step="0.01"') + '</div>' +
+    '<div class="box"><b>Other nights people can pick</b><small>Tap each night there’s a show. If you leave this empty, they can pick any date.</small><button type="button" id="oS"></button><div id="oCal" hidden></div></div>' +
+    F('oL', 'Please answer by <small>Optional</small>', n.deadline, 'type="date"') + '<label>Message on the order page <small>Optional</small><textarea id="oM" rows="2" maxlength="500">' + esc(n.note) + '</textarea></label>' +
+    F('oW', 'Place', n.place) + F('oX', 'Address', n.address) + F('oV', 'Venmo name', n.venmo, 'autocapitalize="off"') +
+    '<label>Orders are<select id="oO"><option value="open">Open: people can order</option><option value="closed">Closed</option></select></label>' + foot('Save') + '</form>', 'Show details');
+  $('oT').value = n.theme; $('oO').value = n.status;
+  const key = () => $('oT').value === 'christmas' ? 'titleChristmas' : 'titleValentine';
+  let k = key(); $('oN').value = n[k] || '';
+  $('oT').onchange = () => { n[k] = $('oN').value; k = key(); $('oN').value = n[k] || ''; };
+  const lab = () => $('oS').textContent = nights.length ? nights.map(shortDay).join('; ') : 'Pick nights'; lab();
+  $('oS').onclick = () => { $('oCal').hidden = !$('oCal').hidden; const m = $('oD').value; calendar($('oCal'), nights[0] || m, { can: d => d !== $('oD').value, marked: m, chosen: d => nights.includes(d), pick: d => { nights = nights.includes(d) ? nights.filter(x => x !== d) : [...nights, d].sort(); lab(); } }); };
+  $('oD').onchange = () => { if ($('mvL')) $('mvL').hidden = $('oD').value === o.date; };
+  if ($('impB')) $('impB').onclick = async () => {
+    $('impB').disabled = true; $('impB').textContent = 'Bringing it in…';
+    try { await run('importOld', { link: $('impL').value }); $('dlg').close(); toast('Done. Your names and last orders are here.'); }
+    catch (x) { $('impE').textContent = x.message; $('impB').disabled = false; $('impB').textContent = 'Bring it in'; }
+  };
+  if (first) $('dlgIn').querySelector('[data-x]').hidden = true;
+  $('dF').onsubmit = e => {
+    e.preventDefault(); n[k] = $('oN').value;
+    submit('saveOuting', { ...n, theme: $('oT').value, date: $('oD').value, dinner: $('oA').value, show: $('oB').value, end: $('oC').value, price: $('oP').value, nights: nights.join(','), deadline: $('oL').value, note: $('oM').value, place: $('oW').value, address: $('oX').value, venmo: $('oV').value, status: $('oO').value,
+      moveOrders: !!($('mv') && !$('mvL').hidden && $('mv').checked) }, () => { if (!o) { S.id = (S.d.outings.find(x => x.status === 'open') || show()).id; S.night = ''; draw(); } });
+  };
+}
+$('dlg').addEventListener('cancel', e => { if (!S.d.outings.length) e.preventDefault(); });
+$('share').onclick = () => {
+  const o = show(), shut = o.status !== 'open';
+  open_('<h2>Share the order page</h2><div class="body">' + (shut ? '<p class="err">Orders for this show are closed. Open them in Details first.</p>' : '') + '<label>Message<textarea id="shT" rows="7">' + esc(invite()) + '</textarea></label><button type="button" class="main" id="shC">Copy the message</button><button type="button" id="shL">Copy just the link</button><p><small>To text people one at a time, use the Text people button.</small></p><a class="btn" target="_blank" rel="noopener" href="' + esc(guestUrl) + '">See what they see</a><a class="btn" target="_blank" rel="noopener" href="' + esc(/^https:\/\//.test(S.d.sheet) ? S.d.sheet : '#') + '">Open my Google Sheet</a><button type="button" data-x>Close</button></div>', 'Share');
+  const cp = (b, f) => $(b).onclick = async () => { const ok = await copyText(f()); $(b).textContent = ok ? 'Copied' : 'Press and hold the text to copy it'; };
+  cp('shC', () => $('shT').value); cp('shL', () => guestUrl);
+};
+
+/* texting, one tap per person, from Nicole's own phone */
+const KINDS = {
+  ask: { name: 'Do you want tickets?', to: () => quiet().map(p => ({ id: p.id, name: full(p), phone: p.phone })), none: 'Everyone has answered.', msg: () => invite().replace(guestUrl, '[link]') },
+  owe: { name: 'You still owe', to: () => mine().filter(o => o.going === 'yes' && left(o) > 0).map(person_), none: 'Nobody owes anything.', msg: () => "Hi! You still owe [owes] for your Rattlin' D tickets on [night]. You can pay with Venmo here: [link]" },
+  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').map(person_), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. Details and directions: [link]' }
+};
+function person_(o) { return { id: o.id, name: full(o), phone: o.phone, o }; }
+const words = (t, p) => { const o = p.o; return t.split('[link]').join(guestUrl + (o ? '#r=' + o.token : '')).split('[night]').join(o ? longDay(o.date) : longDay(show().date)).split('[owes]').join(o ? money(Math.max(0, left(o))) : '').split('[order]').join(o ? plural(o.tickets, 'ticket') + ' (' + [o.chicken && o.chicken + ' chicken', o.prime && o.prime + ' prime rib'].filter(Boolean).join(', ') + ')' : ''); };
+$('text').onclick = () => {
+  let kind = 'ask', night = ''; const msg = {};
+  open_('<h2>Text people</h2><div class="body"><label>What’s it about?<select id="xK">' + Object.entries(KINDS).map(([k, v]) => '<option value="' + k + '">' + v.name + ' (' + v.to().length + ')</option>').join('') + '</select></label><label id="xNL">Which night?<select id="xN"></select></label>' +
+    '<label>Message<textarea id="xM" rows="6"></textarea></label><small>Words in [brackets] are filled in for each person. Tap Text, then hit send in Messages.</small><ul class="tx" id="xL"></ul><button type="button" data-x>Done</button></div>', 'Text people');
+  const rows = () => {
+    const sent = {}; S.d.texts.forEach(t => { if (t.outing === S.id && t.kind === kind) sent[t.who] = t.at; });
+    const l = KINDS[kind].to().filter(p => !night || p.o && p.o.date === night).sort((a, b) => !!sent[a.id] - !!sent[b.id] || !a.phone - !b.phone || a.name.localeCompare(b.name));
+    $('xL').innerHTML = l.map(p => '<li><span><b>' + esc(p.name) + '</b><small>' + (sent[p.id] ? 'Texted ' + esc(when(sent[p.id])) : p.phone ? esc(phoneText(p.phone)) : 'No phone number yet') + '</small></span>' +
+      (p.phone ? '<a class="btn' + (sent[p.id] ? '' : ' main') + '" data-who="' + esc(p.id) + '" href="' + esc(sms(p.phone, words($('xM').value, p))) + '">' + (sent[p.id] ? 'Text again' : 'Text') + '</a>' : '') + '</li>').join('') || '<li>' + KINDS[kind].none + '</li>';
+  };
+  const pick = () => {
+    $('xM').value = msg[kind] ?? KINDS[kind].msg(); $('xNL').hidden = kind === 'ask'; night = '';
+    $('xN').innerHTML = '<option value="">All nights</option>' + [...new Set(KINDS[kind].to().map(p => p.o && p.o.date).filter(Boolean))].sort().map(d => '<option value="' + d + '">' + shortDay(d) + '</option>').join(''); rows();
+  };
+  $('xK').onchange = () => { kind = $('xK').value; pick(); }; $('xN').onchange = () => { night = $('xN').value; rows(); };
+  $('xM').oninput = () => { msg[kind] = $('xM').value; rows(); };
+  $('xL').onclick = e => { const a = e.target.closest('a'); if (a) { const who = a.dataset.who, k = kind; setTimeout(() => { S.d.texts.push({ outing: S.id, kind: k, who, at: new Date().toISOString() }); rows(); run('texted', { outing: S.id, kind: k, who }).then(() => $('xL') && rows()).catch(x => toast(x.message)); }, 300); } };
+  pick();
+};
+
+const refresh = () => { if (!document.hidden && !$('app').hidden && !$('dlg').open) run('load').catch(() => { }); };
+document.addEventListener('visibilitychange', refresh); setInterval(refresh, 60000);
+S.pass && window.API_URL ? run('load').catch(e => gate(e.code === 'pass' ? '' : e.message)) : gate();
+}
+</script></body></html>
