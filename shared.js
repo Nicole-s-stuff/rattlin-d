@@ -18,7 +18,7 @@ const fullName = p => [p.last, p.first].filter(Boolean).join(', ');
 const nextShow = o => o.theme === 'christmas' ? 'Valentine’s' : 'Christmas';
 // Just the group's name, even if extra words were typed in Details.
 const boothName = o => String(o.booth || '').split(/[:\[(]/)[0].replace(/\s+group\s*$/i, '').trim() || 'Kimzey';
-const booth = (o, last) => '“I’m with the ' + boothName(o) + ' group, and my last name is ' + (last || '…') + '.”';
+const booth = (o, last) => '“' + boothName(o) + ' group,” then ' + (last === '[their last name]' ? 'their last name' : 'your last name' + (last && last[0] !== '[' ? ' (' + last + ')' : '')) + '.';
 const store = {
   get(k) { try { return localStorage.getItem(k) || ''; } catch { return ''; } },
   set(k, v) { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch { } }

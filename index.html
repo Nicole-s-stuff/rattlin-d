@@ -126,7 +126,7 @@ form h2{margin-bottom:12px}
 <dialog id="calDlg" aria-label="Pick a different night"><h2>Pick your night</h2><p id="calHelp" style="margin:4px 0 12px"></p><div id="cal"></div>
   <button type="button" id="calClose" style="width:100%;margin-top:14px">Close</button></dialog>
 
-<script src="config.js?v=2"></script><script src="shared.js?v=7"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=8"></script>
 <script>
 {
 const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0, ravioli: 0 }, other: '', party: [], names: null, v: 1, need: '' };
@@ -207,7 +207,7 @@ function draw() {
   $('ask').hidden = past || n.tickets < 3; $('pastP').hidden = !past; $('partyH').textContent = past ? 'Who else is coming?' : 'Whose names go on the tickets?';
   if (past || (S.ask && n.tickets < 3)) $('pYes').checked = true;
   const add = $('pYes').checked;
-  $('say').textContent = 'At the box office, everyone says they’re with the ' + boothName(S.outing) + ' group, then gives a last name: yours if you keep the tickets together, or their own if you add their names. Either way is fine!';
+  $('say').textContent = 'At the box office, say “' + boothName(S.outing) + ' group,” then your last name. If you add someone’s name, they’ll say their own last name instead. Either way is fine!';
   $('say').hidden = past && !S.party.some(p => !p.off);
   $('names').hidden = !add;
   if (add) { if (!S.names) S.names = names($('names'), S.party, { order: () => S.n, mine: () => $('last').value.trim(), next: nextShow(S.outing), find, check, strict: true,
