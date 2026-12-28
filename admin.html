@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rattlin' D">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="shared.css?v=3">
+<link rel="stylesheet" href="shared.css?v=5">
 <style>
 .wrap{max-width:860px;margin:auto;padding-inline:16px}
 .logo{display:block;width:min(250px,60%);height:auto;margin:auto;padding-block:12px 6px}
@@ -86,7 +86,7 @@ dialog h2{margin-bottom:12px}summary{font-weight:600;min-height:44px;align-conte
 <dialog id="dlg"><div id="dlgIn"></div></dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=2"></script><script src="shared.js?v=4"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=5"></script>
 <script>
 {
 const S = { d: { outings: [], people: [], orders: [], texts: [] }, id: '', filter: 'all', night: '', pass: store.get('rd-pass'), seq: 0 };
@@ -99,7 +99,7 @@ const quiet = () => { const seen = new Set(mine().map(o => o.person)), on = new 
   // Someone named on a friend's order counts as answered.
   mine().flatMap(party).forEach(x => {
     if (x.phone) on.add(x.phone);
-    const a = plain(x.first), l = S.d.people.filter(p => { const b = plain(p.first); return plain(p.last) === plain(x.last) && !seen.has(p.id) && (!a || !b || a.startsWith(b) || b.startsWith(a)); });
+    const l = S.d.people.filter(p => plain(p.last) === plain(x.last) && !seen.has(p.id) && maybeFirst(x.first, p.first));
     if (l.length === 1) seen.add(l[0].id);
   });
   return S.d.people.filter(p => !seen.has(p.id) && !on.has(p.phone)); };
@@ -251,7 +251,7 @@ function orderForm(o, person) {
     foot('Save') + (o ? '<button type="button" class="plain" id="dDel">Delete this order</button>' : '') + '</form>', 'Order');
   $('fG').value = n.going; if (n.person) $('fC').value = n.person;
   const find = async q => S.d.people.filter(p => plain(p.last).startsWith(q)).sort((a, b) => full(a).localeCompare(full(b))).map(p => ({ ...p, label: full(p) + (p.phone ? ' ' + phoneText(p.phone) : '') }));
-  const check = async last => { const k = plain(last); return !k ? '' : mine().some(x => x !== o && x.id !== n.id && x.going === 'yes' && [x, ...party(x)].some(y => plain(y.last) === k)) ? 'taken' : S.d.people.filter(p => plain(p.last) === k).length > 1 ? 'many' : ''; };
+  const check = async last => { const k = plain(last); return !k ? '' : mine().some(x => x !== o && x.id !== n.id && x.going === 'yes' && [x, ...party(x)].some(y => plain(y.last) === k)) ? 'taken' : ''; };
   const nm = names($('dN'), who, { order: () => c, mine: () => $('fL').value.trim(), next: nextShow(show()), find, check });
   suggest($('fL'), find, p => { $('fF').value = p.first; if (p.phone) $('fP').value = phoneText(p.phone); $('fC').value = p.id; });
   const upd = () => {
@@ -272,7 +272,7 @@ function orderForm(o, person) {
 }
 // Everyone Nicole invites, whether or not they have ordered.
 function peopleForm(q) {
-  open_('<h2>My list</h2><div class="body"><button type="button" class="main" id="plA">Add someone</button><input id="plQ" type="search" placeholder="Search names" aria-label="Search my list" value="' + esc(q || '') + '"><ul class="tx" id="plL"></ul><button type="button" data-x>Done</button></div>', 'My list');
+  open_('<h2>My list</h2><div class="body"><button type="button" class="main" id="plA">Add someone</button>' + (/^https:\/\//.test(S.d.sheet) ? '<a class="btn" target="_blank" rel="noopener" href="' + esc(S.d.sheet) + '">Edit my list in Google Sheets</a><small>Use the People tab. Leave the id column alone.</small>' : '') + '<input id="plQ" type="search" placeholder="Search names" aria-label="Search my list" value="' + esc(q || '') + '"><ul class="tx" id="plL"></ul><button type="button" data-x>Done</button></div>', 'My list');
   const rows = () => {
     const f = $('plQ').value.trim().toLowerCase();
     $('plL').innerHTML = S.d.people.filter(p => (full(p) + ' ' + p.first + ' ' + p.last).toLowerCase().includes(f)).sort((a, b) => full(a).localeCompare(full(b))).map(p => '<li><span><b>' + esc(full(p)) + '</b><small>' + (p.mason ? 'Mason group. ' : '') + esc(phoneText(p.phone) || 'No phone number') + '</small></span><button type="button" data-id="' + esc(p.id) + '">Edit</button></li>').join('') || '<li>No one by that name.</li>';

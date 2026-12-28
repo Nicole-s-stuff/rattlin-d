@@ -42,6 +42,7 @@ function route_(q) {
   if (q.fn === 'guest') return guest_(a.token);
   if (q.fn === 'submit') return submit_(a);
   if (q.fn === 'names') return names_(a);
+  if (q.fn === 'past') return past_(a).map(p => { const r = { last: p.last, first: p.first, has: !!p.phone }; MEALS.forEach(k => r[k] = p[k] || 0); return r; });
   if (q.fn === 'venmoTap') return venmoTap_(a.token);
   if (q.fn === 'hasPasscode') return !!props_().getProperty('PASS');
   if (q.fn === 'setPasscode') return setPasscode_(a.pass);
@@ -60,8 +61,8 @@ function guest_(token) {
   const outings = read_('Outings');
   const open = outings.find(o => o.status === 'open');
   // A returning guest sees their own order until a new show opens.
-  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order), v: 2 };
-  return { v: 2, outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
+  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order), v: 3 };
+  return { v: 3, outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
 }
 
 function forGuest_(o) {
@@ -87,6 +88,10 @@ function submit_(a) {
     const nights = String(outing.nights || '').split(',').filter(String);
     const keeps = old && old.date === o.date;
     if (!o.date || (!keeps && o.date !== outing.date && nights.length && nights.indexOf(o.date) < 0)) fail_('Please pick one of the show nights.');
+    // Someone from an earlier show keeps the phone number already on file.
+    const before = (a.party || []).some(p => p.has) ? past_(a) : [];
+    const was = old && old.party ? JSON.parse(old.party) : [];
+    (a.party || []).forEach(p => { if (p.has && !p.phone) p.phone = (before.concat(was).find(x => key_(x) === key_(p)) || {}).phone || ''; });
     o.party = party_(a.party, o);
     apart_(o, old, orders.filter(x => x.outing === outing.id));
   } else { o.tickets = 0; MEALS.forEach(k => o[k] = 0); o.date = o.party = ''; }
@@ -109,6 +114,7 @@ function party_(list, o) {
   const clean = list.slice(0, 40).map(p => {
     const r = { last: text_(p.last, 40), first: text_(p.first, 40), phone: phone_(p.phone) };
     MEALS.forEach(k => { r[k] = count_(p[k]); used[k] = (used[k] || 0) + r[k]; });
+    if (p.add) r.add = 1;
     if (!r.last) fail_('Add a last name for each person you added.');
     if (!total_(r)) fail_('Pick dinners for ' + r.last + '.');
     if (r.phone && r.phone.length < 10) fail_('Check the phone number for ' + r.last + '.');
@@ -141,42 +147,64 @@ function match_(o) {
   const byPhone = o.phone && people.find(p => p.phone === o.phone);
   if (byPhone) return byPhone.id;
   const taken = o.outing ? read_('Orders').filter(x => x.outing === o.outing && x.id !== o.id).map(x => x.person) : [];
-  const a = plain_(o.first), same = people.filter(p => {
-    const b = plain_(p.first);
-    return plain_(p.last) === plain_(o.last) && taken.indexOf(p.id) < 0 && (!a || !b || a.indexOf(b) === 0 || b.indexOf(a) === 0);
-  });
+  const same = people.filter(p => plain_(p.last) === plain_(o.last) && taken.indexOf(p.id) < 0 && maybeFirst_(o.first, p.first));
   return same.length === 1 ? same[0].id : '';
 }
 
 const plain_ = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
 const on_ = o => o.going === 'yes' ? [o].concat(o.party ? JSON.parse(o.party) : []) : [];
 
-/** Last names that start with the two letters someone typed, for the drop-down. Never first names or phone numbers. */
+/** Splits "Janet & Nate" into janet, nate so either one is recognized. */
+const firsts_ = s => String(s || '').toLowerCase().split(/[^a-z]+/).filter(x => x && x !== 'and');
+const sameFirst_ = (a, b) => { const x = firsts_(a), y = firsts_(b); return x.some(p => y.some(q => p.indexOf(q) === 0 || q.indexOf(p) === 0)); };
+const maybeFirst_ = (a, b) => !firsts_(a).length || !firsts_(b).length || sameFirst_(a, b);
+const key_ = p => plain_(p.last) + '|' + plain_(p.first);
+
+/** Names on the list that start with the two letters someone typed, for the drop-down. Never phone numbers. */
 function names_(a) {
   const start = plain_(a.start).slice(0, 2);
   if (start.length < 2) return [];
   const all = read_('Orders'), own = a.token && all.find(o => o.token === a.token);
   const open = read_('Outings').find(o => own ? o.id === own.outing : o.status === 'open');
+  const hit = p => plain_(p.last).indexOf(start) === 0, taken = {}, mine = {};
+  if (own) on_(own).forEach(p => mine[plain_(p.last)] = 1);
+  all.filter(o => open && o.outing === open.id && o !== own).forEach(o => on_(o).filter(hit).forEach(p => taken[plain_(p.last)] = p.last));
+  const out = read_('People').filter(hit).map(p => ({ last: p.last, first: p.first, need: taken[plain_(p.last)] && !mine[plain_(p.last)] ? 'taken' : '' }));
+  Object.keys(taken).forEach(k => { if (!mine[k] && !out.some(p => plain_(p.last) === k)) out.push({ last: taken[k], first: '', need: 'taken', hide: true }); });
+  return out.sort((x, y) => key_(x) < key_(y) ? -1 : 1);
+}
+
+/**
+ * People this buyer ordered for at earlier shows. Needs their last name AND phone number, so nobody can look up someone else's group.
+ * Leaves out anyone who has since ordered for themselves, or is already on an order for this show.
+ */
+function past_(a) {
+  const phone = phone_(a.phone), last = plain_(a.last);
+  if (phone.length < 10 || !last) return [];
+  const orders = read_('Orders'), own = a.token && orders.find(o => o.token === a.token);
+  const open = read_('Outings').find(o => own ? o.id === own.outing : o.status === 'open');
+  if (!open) return [];
+  const yes = orders.filter(o => o.going === 'yes'), now = yes.filter(o => o.outing === open.id && o !== own);
+  const same = (x, p) => (x.phone && x.phone === p.phone) || (plain_(x.last) === plain_(p.last) && (key_(x) === key_(p) || sameFirst_(x.first, p.first)));
   const found = {};
-  const see = (last, need) => {
-    const k = plain_(last);
-    if (k.indexOf(start) !== 0) return;
-    if (!found[k]) found[k] = { last: last, need: need };
-    else if (need || !found[k].need) found[k].need = need || 'many';
-  };
-  read_('People').forEach(p => see(p.last, ''));
-  all.filter(o => open && o.outing === open.id && o !== own).forEach(o => on_(o).forEach(p => see(p.last, 'taken')));
-  if (own) on_(own).forEach(p => { const k = plain_(p.last); if (found[k]) found[k].need = ''; });
-  return Object.keys(found).sort().map(k => found[k]);
+  yes.filter(o => o.outing !== open.id && o.phone === phone && plain_(o.last) === last && o.party)
+    .sort((x, y) => x.date < y.date ? 1 : -1)
+    .forEach(o => JSON.parse(o.party).forEach(p => {
+      const k = key_(p);
+      if (found[k]) { if (!found[k].phone) found[k].phone = p.phone; return; }
+      if (yes.some(x => x.created > o.created && x.phone !== phone && same(x, p)) || now.some(x => on_(x).some(y => same(y, p)))) return;
+      found[k] = p;
+    }));
+  return Object.keys(found).map(k => found[k]);
 }
 
 /** Two sets of tickets can't sit at the booth under the very same name. */
 function apart_(o, old, orders) {
-  const key = p => plain_(p.last) + '|' + plain_(p.first), used = {}, mine = old ? on_(Object.assign({}, old)).map(key) : [];
+  const key = key_, used = {}, mine = old ? on_(Object.assign({}, old)).map(key) : [];
   orders.filter(x => !old || x.id !== old.id).forEach(x => on_(x).forEach(p => used[key(p)] = 1));
   on_(o).forEach(p => {
     const k = key(p);
-    if (used[k] && mine.indexOf(k) < 0) fail_('There are already tickets under ' + [p.last, p.first].filter(String).join(', ') + '. Please add a first name or initial so we can keep them separate.', 'first');
+    if (used[k] && mine.indexOf(k) < 0) fail_('There are already tickets under ' + [p.last, p.first].filter(String).join(', ') + (p.first ? '. If this is a different order, change the first name so we can keep them separate.' : '. Please add a first name or initial so we can keep them separate.'), 'first');
     used[k] = 1;
   });
 }
@@ -328,10 +356,24 @@ function book_() {
 
 function read_(tab) {
   const cols = TABS[tab];
+  if (tab === 'People') tidyPeople_();
   return book_().getSheetByName(tab).getDataRange().getValues().slice(1).filter(r => r[0] !== '').map(r => {
     const o = {};
     cols.forEach((c, i) => o[c] = NUMBERS.indexOf(c) >= 0 ? Number(r[i]) || 0 : r[i] === undefined ? '' : String(r[i]));
     return o;
+  });
+}
+
+/** Nicole can type names straight into the People tab. New rows get an id, and phone numbers can be typed any way. */
+let TIDY = false;
+function tidyPeople_() {
+  if (TIDY) return;
+  TIDY = true;
+  const s = book_().getSheetByName('People'), n = s.getLastRow() - 1, w = TABS.People.length;
+  if (n < 1) return;
+  s.getRange(2, 1, n, w).getValues().forEach((r, i) => {
+    const phone = phone_(r[3]), lost = !r[0] && (String(r[1]).trim() || String(r[2]).trim());
+    if (lost || String(r[3]) !== phone) s.getRange(i + 2, 1, 1, w).setValues([["'" + (r[0] || id_())].concat(String(r[1]).trim(), String(r[2]).trim(), phone, String(r[4] || '')).map((v, c) => c && v ? "'" + v : v)]);
   });
 }
 
