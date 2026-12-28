@@ -298,8 +298,8 @@ function outingForm(o) {
     (o && mine().some(x => x.date === o.date) ? '<label class="row" id="mvL" hidden style="justify-content:flex-start"><input type="checkbox" id="mv" checked style="width:28px;height:28px;min-height:0;margin:0"><span>Move everyone on the old main date too</span></label>' : '') +
     '<div class="two">' + F('oA', 'Dinner', n.dinner, 'type="time"') + F('oB', 'Show', n.show, 'type="time"') + F('oC', 'Ends about', n.end, 'type="time"') + F('oP', 'Ticket price', n.price, 'type="number" inputmode="decimal" min="0" step="0.01"') + '</div>' +
     '<div class="box"><b>Other nights people can pick</b><small>Tap each night there’s a show. If you leave this empty, they can pick any date.</small><button type="button" id="oS"></button><div id="oCal" hidden></div></div>' +
-    F('oL', 'Please answer by <small>Optional</small>', n.deadline, 'type="date"') + '<label>Message on the order page <small>Optional</small><textarea id="oM" rows="2" maxlength="500">' + esc(n.note) + '</textarea></label>' +
-    F('oW', 'Place', n.place) + F('oX', 'Address', n.address) + F('oV', 'Venmo name', n.venmo, 'autocapitalize="off"') + F('oK', 'Tickets are held under', n.booth || 'Kimzey') +
+    F('oL', 'Please answer by <small>Optional</small>', n.deadline, 'type="date"') + '<label>Message on the order page <small>Optional. Shows in the red box, under Get directions.</small><textarea id="oM" rows="2" maxlength="500">' + esc(n.note) + '</textarea></label>' +
+    F('oW', 'Place', n.place) + F('oX', 'Address', n.address) + F('oV', 'Venmo name', n.venmo, 'autocapitalize="off"') + F('oK', 'Your group’s name at the box office <small>Just the name, like Kimzey</small>', n.booth || 'Kimzey') +
     '<label>Orders are<select id="oO"><option value="open">Open: people can order</option><option value="closed">Closed</option></select></label>' + foot('Save') + '</form>', 'Show details');
   $('oT').value = n.theme; $('oO').value = n.status;
   const key = () => $('oT').value === 'christmas' ? 'titleChristmas' : 'titleValentine';
@@ -316,7 +316,7 @@ function outingForm(o) {
   if (first) $('dlgIn').querySelector('[data-x]').hidden = true;
   $('dF').onsubmit = e => {
     e.preventDefault(); n[k] = $('oN').value;
-    submit('saveOuting', { ...n, theme: $('oT').value, date: $('oD').value, dinner: $('oA').value, show: $('oB').value, end: $('oC').value, price: $('oP').value, nights: nights.join(','), deadline: $('oL').value, note: $('oM').value, place: $('oW').value, address: $('oX').value, venmo: $('oV').value, booth: $('oK').value, status: $('oO').value,
+    submit('saveOuting', { ...n, theme: $('oT').value, date: $('oD').value, dinner: $('oA').value, show: $('oB').value, end: $('oC').value, price: $('oP').value, nights: nights.join(','), deadline: $('oL').value, note: $('oM').value, place: $('oW').value, address: $('oX').value, venmo: $('oV').value, booth: $('oK').value.split(/[:\[(]/)[0].replace(/\s+group\s*$/i, '').trim() || 'Kimzey', status: $('oO').value,
       moveOrders: !!($('mv') && !$('mvL').hidden && $('mv').checked) }, () => { if (!o) { S.id = (S.d.outings.find(x => x.status === 'open') || show()).id; S.night = ''; draw(); } });
   };
 }
