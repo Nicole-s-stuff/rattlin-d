@@ -10,6 +10,7 @@
 <style>
 .wrap{max-width:600px;margin:auto;padding-inline:18px}
 .logo{display:block;width:min(420px,calc(100% - 64px));height:auto;margin:auto;padding-block:14px 12px}
+#hello{text-align:center;font-size:18px;font-weight:500;max-width:30em;margin:auto;padding-bottom:22px;text-wrap:balance}
 .show{background:var(--band);color:#fff;padding-block:24px 26px}
 .show h2{font-size:clamp(36px,10vw,52px);color:#fff}
 .top h1{text-align:center;font-size:clamp(34px,10vw,50px);color:var(--wine);padding-bottom:18px;text-wrap:balance}
@@ -53,7 +54,7 @@ form h2{margin-bottom:12px}
 #msg{padding-block:50px;text-align:center;font-size:19px}
 </style></head>
 <body>
-<header class="top"><div class="deco" id="deco" aria-hidden="true"></div><div class="wrap"><img class="logo" src="logo.webp" width="760" height="266" alt="Rattlin' D Playhouse"><h1 id="title" hidden></h1></div></header>
+<header class="top"><div class="deco" id="deco" aria-hidden="true"></div><div class="wrap"><img class="logo" src="logo.webp" width="760" height="266" alt="Rattlin' D Playhouse"><h1 id="title" hidden></h1><p id="hello" hidden>The Kimzeys are starting to gather ticket orders. So let them know if you’re coming, and how many tickets you need!</p></div></header>
 <div class="show" id="show" hidden><div class="wrap">
   <h2 id="date"></h2>
   <div class="times"><div>Dinner<b id="dinner"></b></div><div>Show<b id="showAt"></b></div><div>Tickets<b id="price"></b></div></div>
@@ -143,6 +144,7 @@ function details() {
   const c = event_(day), flat = t => day.replace(/-/g, '') + 'T' + t.replace(':', '') + '00';
   $('gcal').href = 'https://calendar.google.com/calendar/render?action=TEMPLATE&ctz=America/Denver&dates=' + flat(c.from) + '/' + flat(c.to) +
     '&text=' + encodeURIComponent(c.name) + '&details=' + encodeURIComponent(c.about) + '&location=' + encodeURIComponent(c.where);
+  $('hello').hidden = !!S.order;
   $('show').hidden = false;
 }
 function event_(day) {
