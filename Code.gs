@@ -9,7 +9,7 @@
  */
 const TABS = {
   Outings: ['id', 'theme', 'titleValentine', 'titleChristmas', 'status', 'date', 'dinner', 'show', 'end', 'price', 'nights', 'deadline', 'note', 'place', 'address', 'venmo'],
-  People: ['id', 'last', 'first', 'phone'],
+  People: ['id', 'last', 'first', 'phone', 'mason'],
   Orders: ['id', 'token', 'outing', 'created', 'updated', 'last', 'first', 'phone', 'going', 'date', 'tickets', 'chicken', 'prime', 'free', 'paid', 'venmoTap', 'note', 'adminNote', 'person', 'source'],
   Texts: ['id', 'outing', 'kind', 'who', 'at']
 };
@@ -180,7 +180,7 @@ function saveOrder_(a) {
 
 function savePerson_(a) {
   const p = (a.id && read_('People').find(x => x.id === a.id)) || { id: id_() };
-  p.last = text_(a.last, 40); p.first = text_(a.first, 40); p.phone = phone_(a.phone);
+  p.last = text_(a.last, 40); p.first = text_(a.first, 40); p.phone = phone_(a.phone); p.mason = a.mason === 'yes' ? 'yes' : '';
   if (!p.last && !p.first) fail_('Add a name.');
   write_('People', p);
 }
@@ -203,10 +203,11 @@ function importOld_(a) {
   rows.slice(2).forEach(r => {
     const name = String(r[1]).trim();
     if (!name) return;
-    const cut = name.split(','), last = cut[0].trim(), first = cut.slice(1).join(',').trim();
+    // A * in the old sheet means they come with the Masons' group.
+    const mason = name.indexOf('*') >= 0 ? 'yes' : '', cut = name.replace(/\*/g, '').split(','), last = cut[0].trim(), first = cut.slice(1).join(',').trim();
     const digits = String(r[9] || '').replace(/\D/g, '').slice(-10);
     const known = digits && have.find(p => p.phone === digits), id = known ? known.id : id_();
-    if (!known) people.push({ id: id, last: last, first: first, phone: digits });
+    if (!known) people.push({ id: id, last: last, first: first, phone: digits, mason: mason });
     const chicken = count_(r[3]), prime = count_(r[4]);
     if (!(chicken + prime)) return;
     const date = oldDay_(r[0], zone), now = new Date().toISOString();
