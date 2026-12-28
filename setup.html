@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rattlin' D setup</title><meta name="robots" content="noindex">
-<link rel="stylesheet" href="shared.css"><style>main{max-width:600px;margin:auto;padding:24px 18px 60px}button{width:100%;min-height:60px;font-size:20px;margin-block:16px}li{margin-bottom:10px}</style></head>
-<body><main><h2>Copy the Google code</h2><button type="button" class="main" id="go">Copy the code</button><p id="s" role="status"></p>
-<ol><li>Go to <a href="https://script.google.com/create" target="_blank" rel="noopener">script.google.com/create</a>.</li><li>Clear what’s in the box, paste the code, and tap the Save icon.</li><li>Tap <b>Deploy</b>, then <b>New deployment</b>. Tap the gear and choose <b>Web app</b>.</li><li>Execute as: <b>Me</b>. Who has access: <b>Anyone</b>. Tap <b>Deploy</b>.</li><li>Allow access. If Google says it hasn’t verified the app, tap <b>Advanced</b>, then <b>Go to</b> your project.</li><li>Copy the <b>Web app URL</b> that ends in /exec and give it to Claude.</li></ol></main>
-<script src="shared.js"></script><script>
-let code = ''; fetch('Code.gs').then(r => r.text()).then(t => code = t);
+<link rel="stylesheet" href="shared.css?v=3"><style>main{max-width:600px;margin:auto;padding:24px 18px 60px}button{width:100%;min-height:60px;font-size:20px;margin-block:16px}li{margin-bottom:10px}</style></head>
+<body><main><h2>Google code</h2><button type="button" class="main" id="go">Copy the code</button><p id="s" role="status"></p>
+<h2>Update it</h2><ol><li>Go to <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a> and open your Rattlin’ D project.</li><li>Click in the code, select all of it, and paste the new code over it. Click the Save icon.</li><li>Click <b>Deploy</b>, then <b>Manage deployments</b>.</li><li>Click the <b>pencil</b>. Under <b>Version</b>, choose <b>New version</b>.</li><li>Click <b>Deploy</b>. Your link stays the same.</li></ol>
+<details><summary>First time setting it up</summary><ol><li>Go to <a href="https://script.google.com/create" target="_blank" rel="noopener">script.google.com/create</a>.</li><li>Clear what’s in the box, paste the code, and tap the Save icon.</li><li>Tap <b>Deploy</b>, then <b>New deployment</b>. Tap the gear and choose <b>Web app</b>.</li><li>Execute as: <b>Me</b>. Who has access: <b>Anyone</b>. Tap <b>Deploy</b>.</li><li>Allow access. If Google says it hasn’t verified the app, tap <b>Advanced</b>, then <b>Go to</b> your project.</li><li>Copy the <b>Web app URL</b> that ends in /exec and give it to Claude.</li></ol></details><style>summary{font-weight:600;color:var(--wine);min-height:44px;cursor:pointer}</style></main>
+<script src="shared.js?v=3"></script><script>
+let code = ''; fetch('Code.gs?t=' + Date.now()).then(r => r.text()).then(t => code = t);
 $('go').onclick = async () => { $('s').textContent = code && await copyText(code) ? 'Copied. Now paste it into Google.' : 'That did not copy. Reload the page and try again.'; };
 </script></body></html>

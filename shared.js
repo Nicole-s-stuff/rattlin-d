@@ -38,23 +38,58 @@ async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
 }
 
+const plain = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+const WHY = { taken: n => 'There are already tickets under ' + n + '. Please add a first name or initial so we can keep them separate.',
+  many: n => 'There is more than one ' + n + ' on Nicole’s list. Please add a first name or initial so we can keep them separate.' };
+
+// A drop-down of names under a last name box. find(letters) gives [{last, label?}], picked(item) runs on a tap.
+function suggest(input, find, picked) {
+  const box = document.createElement('div'); box.className = 'sug'; box.hidden = true; input.closest('.ac').append(box);
+  let n = 0, l = [];
+  const close = () => { n++; box.hidden = true; };
+  input.addEventListener('input', async () => {
+    const q = plain(input.value), id = ++n; if (q.length < 2) return close();
+    let got = []; try { got = await find(q); } catch { }
+    if (id !== n || document.activeElement !== input) return;
+    l = got.filter(x => plain(x.last).startsWith(q) && (x.label || plain(x.last) !== q)).slice(0, 6);
+    box.innerHTML = l.map((x, i) => '<button type="button" data-s="' + i + '">' + esc(x.label || x.last) + '</button>').join(''); box.hidden = !l.length;
+  });
+  input.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !box.hidden) { e.preventDefault(); box.firstChild.focus(); } if (e.key === 'Escape' && !box.hidden) { e.preventDefault(); close(); } });
+  input.closest('.ac').addEventListener('focusout', e => { if (!box.contains(e.relatedTarget)) close(); });
+  box.addEventListener('pointerdown', e => e.preventDefault());
+  box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; e.stopPropagation(); const x = l[b.dataset.s]; input.value = x.last; close(); picked(x); });
+}
+
 // Lets someone put names on some of their tickets. Dinners come out of the order itself, so the counts always agree.
-// opts: {order(): the order's dinner counts, mine(): whose name the rest stay under, next: name of the next show, changed()}
+// opts: {order(): the order's dinner counts, mine(): whose name the rest stay under, next: name of the next show,
+//        find(letters): names for the drop-down, check(last): 'taken', 'many' or '', strict: first names must be added when asked}
 function names(box, list, opts) {
   const left = k => (opts.order()[k] || 0) - list.reduce((n, p) => n + (p[k] || 0), 0);
   const F = (i, k, label, val, more) => '<label>' + label + '<input data-i="' + i + '" data-f="' + k + '" id="p' + i + k + '" value="' + esc(val) + '" ' + (more || '') + '></label>';
-  const count = p => plural(meals(p), 'ticket') + (p.last ? ' under ' + p.last : '');
+  const count = p => (p.last.trim() ? 'Under ' + p.last.trim() : 'New name') + (meals(p) ? ': ' + plural(meals(p), 'ticket') : '');
+  const why = i => {
+    const k = plain(list[i].last); if (!k) return '';
+    const twice = k === plain(opts.mine()) || list.some((x, j) => j < i && plain(x.last) === k);
+    return twice ? WHY.taken(list[i].last.trim()) : list[i].need ? WHY[list[i].need](list[i].last.trim()) : '';
+  };
   const rest = () => {
     const o = {}; MEALS.forEach(([k]) => o[k] = left(k));
     const over = MEALS.filter(([k]) => o[k] < 0);
-    return over.length ? '<p class="err">The names below have ' + over.map(([k, n]) => -o[k] + ' more ' + n).join(' and ') + ' than you ordered.</p>'
-      : '<p><b>Staying under ' + esc(opts.mine() || 'your name') + ': ' + plural(meals(o), 'ticket') + '</b>' + (meals(o) ? '<br>' + mealText(o) : '') + '</p>';
+    if (over.length) return '<div class="rest"><p class="err">The names below have ' + over.map(([k, n]) => -o[k] + ' more ' + n).join(' and ') + ' than you ordered.</p></div>';
+    return meals(o) ? '<div class="rest"><p><b>Still under ' + esc(opts.mine() || 'your name') + ': ' + plural(meals(o), 'ticket') + '</b><br>' + mealText(o) + '</p></div>' : '';
   };
+  const sync = () => box.querySelectorAll('.nm').forEach((f, i) => {
+    const w = why(i); f.firstChild.textContent = count(list[i]);
+    f.querySelector('.why').textContent = w; f.querySelector('.why').hidden = !w; f.querySelector('.fn').hidden = !(w || list[i].first);
+  });
+  const look = async p => { const last = p.last, r = opts.check ? await opts.check(last) : ''; if (p.last === last) { p.need = r; sync(); } };
   const draw = () => {
-    box.innerHTML = '<div class="rest" aria-live="polite">' + rest() + '</div>' + list.map((p, i) => '<fieldset class="nm"><legend>' + esc(count(p)) + '</legend><div class="two">' + F(i, 'last', 'Last name', p.last, 'maxlength="40"') + F(i, 'first', 'First name <small>Optional</small>', p.first, 'maxlength="40"') + '</div>' +
+    box.innerHTML = '<div class="left" aria-live="polite">' + rest() + '</div>' + list.map((p, i) => '<fieldset class="nm"><legend></legend><div class="ac">' + F(i, 'last', 'Last name', p.last, 'maxlength="40" autocomplete="off"') + '</div><p class="why" role="status" hidden></p><div class="fn" hidden>' + F(i, 'first', 'First name or initial', p.first, 'maxlength="40" autocomplete="off"') + '</div>' +
       MEALS.filter(([k]) => p[k] || opts.order()[k]).map(([k, n, N]) => '<div class="row"><span>' + N + '</span><div class="step"><button type="button" data-i="' + i + '" data-k="' + k + '" data-d="-1" aria-label="One less ' + n + '"' + (p[k] ? '' : ' disabled') + '>&minus;</button><output>' + (p[k] || 0) + '</output><button type="button" data-i="' + i + '" data-k="' + k + '" data-d="1" aria-label="One more ' + n + '"' + (left(k) > 0 ? '' : ' disabled') + '>+</button></div></div>').join('') +
       F(i, 'phone', 'Do you want to add their phone number? <small>They’ll get reminder texts about this show, and hear from Nicole when she gets tickets to the ' + opts.next + ' show. Optional.</small>', p.phone, 'type="tel" inputmode="tel" maxlength="20"') +
       '<button type="button" class="plain" data-drop="' + i + '">Remove this name</button></fieldset>').join('') + (MEALS.some(([k]) => left(k) > 0) ? '<button type="button" data-more="1">' + (list.length ? 'Add another name' : 'Add a name') + '</button>' : '');
+    list.forEach((p, i) => { if (opts.find) suggest(box.querySelector('#p' + i + 'last'), opts.find, x => { p.last = x.last; if (x.first) p.first = x.first; if (x.phone && !p.phone) p.phone = phoneText(x.phone); draw(); look(p); }); });
+    sync();
   };
   box.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -64,13 +99,19 @@ function names(box, list, opts) {
     if (b.dataset.more) { list.push({ last: '', first: '', phone: '' }); focus = '#p' + (list.length - 1) + 'last'; }
     draw(); const f = focus && box.querySelector(focus); if (f) f.focus(); if (opts.changed) opts.changed();
   };
-  box.oninput = e => { const { i, f } = e.target.dataset; if (f) { list[i][f] = e.target.value; e.target.closest('fieldset').firstChild.textContent = count(list[i]); } };
-  draw();
-  return { draw, rest: () => { const r = box.querySelector('.rest'); if (r) r.innerHTML = rest(); },
-    problem() {
-      const p = list.find(x => !x.last.trim() || !meals(x) || (x.phone.trim() && x.phone.replace(/\D/g, '').length < 10));
+  box.oninput = e => { const { i, f } = e.target.dataset; if (!f) return; const p = list[i]; p[f] = e.target.value; if (f === 'last') { p.need = ''; look(p); } sync(); };
+  draw(); list.forEach(look);
+  return { draw,
+    async problem() {
+      await Promise.all(list.map(look));
       if (MEALS.some(([k]) => left(k) < 0)) return 'The names you added have more dinners than you ordered.';
-      return !p ? '' : !p.last.trim() ? 'Add a last name for each person you added.' : !meals(p) ? 'Pick dinners for ' + p.last + '.' : 'Check the phone number for ' + p.last + '.';
+      for (const [i, p] of list.entries()) {
+        if (!p.last.trim()) return 'Add a last name for each person you added.';
+        if (!p.first.trim() && opts.strict && why(i)) return why(i);
+        if (!meals(p)) return 'Pick dinners for ' + p.last + '.';
+        if (p.phone.trim() && p.phone.replace(/\D/g, '').length < 10) return 'Check the phone number for ' + p.last + '.';
+      }
+      return '';
     } };
 }
 

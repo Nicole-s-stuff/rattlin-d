@@ -41,6 +41,7 @@ function route_(q) {
   const a = q.args || {};
   if (q.fn === 'guest') return guest_(a.token);
   if (q.fn === 'submit') return submit_(a);
+  if (q.fn === 'names') return names_(a);
   if (q.fn === 'venmoTap') return venmoTap_(a.token);
   if (q.fn === 'hasPasscode') return !!props_().getProperty('PASS');
   if (q.fn === 'setPasscode') return setPasscode_(a.pass);
@@ -59,8 +60,8 @@ function guest_(token) {
   const outings = read_('Outings');
   const open = outings.find(o => o.status === 'open');
   // A returning guest sees their own order until a new show opens.
-  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order) };
-  return { outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
+  if (order && (!open || open.id === order.outing)) return { outing: outings.find(o => o.id === order.outing) || null, order: forGuest_(order), v: 2 };
+  return { v: 2, outing: open || null, order: null, me: order ? { last: order.last, first: order.first, phone: order.phone } : null };
 }
 
 function forGuest_(o) {
@@ -77,7 +78,7 @@ function submit_(a) {
   if (!outing || outing.status !== 'open') fail_('Orders are closed for this show.');
   if (!old && orders.filter(o => o.outing === outing.id).length > 800) fail_('This form is full.');
   const o = { last: text_(a.last, 40), first: text_(a.first, 40), phone: phone_(a.phone), note: text_(a.note, 400), going: a.going === 'yes' ? 'yes' : 'no' };
-  if (!o.last || !o.first) fail_('Please add your first and last name.');
+  if (!o.last) fail_('Please add your last name.');
   if (o.going === 'yes') {
     o.tickets = count_(a.tickets); MEALS.forEach(k => o[k] = count_(a[k]));
     if (o.tickets < 1) fail_('Please choose how many tickets you want.');
@@ -87,6 +88,7 @@ function submit_(a) {
     const keeps = old && old.date === o.date;
     if (!o.date || (!keeps && o.date !== outing.date && nights.length && nights.indexOf(o.date) < 0)) fail_('Please pick one of the show nights.');
     o.party = party_(a.party, o);
+    apart_(o, old, orders.filter(x => x.outing === outing.id));
   } else { o.tickets = 0; MEALS.forEach(k => o[k] = 0); o.date = o.party = ''; }
   const now = new Date().toISOString();
   o.updated = now;
@@ -119,10 +121,10 @@ function party_(list, o) {
 /** People added with a phone number join the list, so they hear about the next show too. */
 function keepParty_(party) {
   if (!party) return;
-  const have = read_('People').map(p => p.phone);
   JSON.parse(party).forEach(p => {
-    if (!p.phone || have.indexOf(p.phone) >= 0) return;
-    have.push(p.phone);
+    if (!p.phone) return;
+    const id = match_(p), known = id && read_('People').find(x => x.id === id);
+    if (known) { if (!known.phone) { known.phone = p.phone; write_('People', known); } return; }
     write_('People', { id: id_(), last: p.last, first: p.first, phone: p.phone });
   });
 }
@@ -136,13 +138,47 @@ function venmoTap_(token) {
 /** Tie an order to someone on the contact list: same phone, or the only person with that last name. */
 function match_(o) {
   const people = read_('People');
-  const plain = s => String(s).toLowerCase().replace(/[^a-z]/g, '');
   const byPhone = o.phone && people.find(p => p.phone === o.phone);
   if (byPhone) return byPhone.id;
-  const same = people.filter(p => plain(p.last) === plain(o.last));
-  const exact = same.filter(p => plain(p.first) === plain(o.first));
-  if (exact.length === 1) return exact[0].id;
-  return same.length === 1 && !same[0].first ? same[0].id : '';
+  const taken = o.outing ? read_('Orders').filter(x => x.outing === o.outing && x.id !== o.id).map(x => x.person) : [];
+  const a = plain_(o.first), same = people.filter(p => {
+    const b = plain_(p.first);
+    return plain_(p.last) === plain_(o.last) && taken.indexOf(p.id) < 0 && (!a || !b || a.indexOf(b) === 0 || b.indexOf(a) === 0);
+  });
+  return same.length === 1 ? same[0].id : '';
+}
+
+const plain_ = s => String(s || '').toLowerCase().replace(/[^a-z]/g, '');
+const on_ = o => o.going === 'yes' ? [o].concat(o.party ? JSON.parse(o.party) : []) : [];
+
+/** Last names that start with the two letters someone typed, for the drop-down. Never first names or phone numbers. */
+function names_(a) {
+  const start = plain_(a.start).slice(0, 2);
+  if (start.length < 2) return [];
+  const all = read_('Orders'), own = a.token && all.find(o => o.token === a.token);
+  const open = read_('Outings').find(o => own ? o.id === own.outing : o.status === 'open');
+  const found = {};
+  const see = (last, need) => {
+    const k = plain_(last);
+    if (k.indexOf(start) !== 0) return;
+    if (!found[k]) found[k] = { last: last, need: need };
+    else if (need || !found[k].need) found[k].need = need || 'many';
+  };
+  read_('People').forEach(p => see(p.last, ''));
+  all.filter(o => open && o.outing === open.id && o !== own).forEach(o => on_(o).forEach(p => see(p.last, 'taken')));
+  if (own) on_(own).forEach(p => { const k = plain_(p.last); if (found[k]) found[k].need = ''; });
+  return Object.keys(found).sort().map(k => found[k]);
+}
+
+/** Two sets of tickets can't sit at the booth under the very same name. */
+function apart_(o, old, orders) {
+  const key = p => plain_(p.last) + '|' + plain_(p.first), used = {}, mine = old ? on_(Object.assign({}, old)).map(key) : [];
+  orders.filter(x => !old || x.id !== old.id).forEach(x => on_(x).forEach(p => used[key(p)] = 1));
+  on_(o).forEach(p => {
+    const k = key(p);
+    if (used[k] && mine.indexOf(k) < 0) fail_('There are already tickets under ' + [p.last, p.first].filter(String).join(', ') + '. Please add a first name or initial so we can keep them separate.', 'first');
+    used[k] = 1;
+  });
 }
 
 /* ---------- admin ---------- */

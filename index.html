@@ -6,7 +6,7 @@
 <meta name="description" content="Tell Nicole if you're coming, pick your dinners and pay.">
 <meta property="og:title" content="Rattlin' D group tickets"><meta property="og:description" content="Are you coming? Pick your night and your dinners.">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="shared.css?v=3">
 <style>
 .wrap{max-width:600px;margin:auto;padding-inline:18px}
 .logo{display:block;width:min(420px,calc(100% - 64px));height:auto;margin:auto;padding-block:14px 12px}
@@ -41,7 +41,7 @@ form h2{margin-bottom:12px}
 .sum{background:var(--sand);padding-block:22px 34px}
 .sum .row{font-size:22px}.sum .row b{font:900 46px/1 'Londrina Solid',Impact,sans-serif;color:var(--wine)}
 .sum button{width:100%;min-height:58px;font-size:19px}
-.sum .err{margin-bottom:10px}
+.sum .err{margin-top:10px}
 #done{padding-block:28px 40px}
 .stub{border:3px solid var(--wine);border-radius:16px;margin:16px 0;overflow:hidden}
 .stub dl{margin:0;padding:16px 18px;display:grid;grid-template-columns:auto 1fr;gap:6px 18px}
@@ -83,16 +83,19 @@ form h2{margin-bottom:12px}
           <label><input type="radio" name="night" value="main" id="nMain" checked><span><b id="mainDay"></b><small>With the group</small></span></label>
           <label><input type="radio" name="night" value="other" id="nOther"><span><b id="otherDay">A different night</b><small id="otherSub">Pick from the calendar</small></span></label></div>
       </section>
-      <section><h2>Tickets and dinners</h2>
+      <section><h2>Tickets</h2>
         <div class="row"><span>How many tickets?</span><div class="step" data-n="tickets"></div></div>
-        <div class="row"><span>Chicken dinners</span><div class="step" data-n="chicken"></div></div>
-        <div class="row"><span>Prime rib dinners</span><div class="step" data-n="prime"></div></div>
-        <div class="row"><span>Ravioli dinners</span><div class="step" data-n="ravioli"></div></div>
+      </section>
+      <section><h2>Dinners</h2>
+        <p id="dinHelp"></p>
+        <div class="row"><span>Chicken</span><div class="step" data-n="chicken"></div></div>
+        <div class="row"><span>Prime rib</span><div class="step" data-n="prime"></div></div>
+        <div class="row"><span>Ravioli</span><div class="step" data-n="ravioli"></div></div>
         <div id="check" aria-live="polite"></div>
       </section>
     </div>
     <section id="whoBox" hidden><h2>Who are you?</h2><div class="who">
-      <div class="two"><label>First name<input id="first" autocomplete="given-name" maxlength="40"></label><label>Last name<input id="last" autocomplete="family-name" maxlength="40"></label></div>
+      <div class="ac"><label>Last name<input id="last" autocomplete="off" maxlength="40"></label></div><p class="why" id="why" role="status" hidden></p><label id="firstL" hidden>First name or initial<input id="first" autocomplete="given-name" maxlength="40"></label>
       <label>Cell phone<input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20"></label>
       <label>Anything Nicole should know? <small>Optional</small><textarea id="gnote" rows="2" maxlength="400"></textarea></label></div>
     </section>
@@ -107,8 +110,8 @@ form h2{margin-bottom:12px}
   </div>
   <div class="sum" id="sum" hidden><div class="wrap">
     <div class="row" id="totRow"><span>Your total<br><small id="math"></small></span><b id="total"></b></div>
-    <p class="err" id="err" role="alert"></p>
     <button class="main" id="send">Send my order</button>
+    <p class="err" id="err" role="alert"></p>
     <button type="button" class="plain" id="cancel" hidden>Never mind, keep my order as it was</button>
   </div></div>
 </form>
@@ -124,10 +127,16 @@ form h2{margin-bottom:12px}
 <dialog id="calDlg" aria-label="Pick a different night"><h2>Pick your night</h2><p id="calHelp" style="margin:4px 0 12px"></p><div id="cal"></div>
   <button type="button" id="calClose" style="width:100%;margin-top:14px">Close</button></dialog>
 
-<script src="config.js?v=2"></script><script src="shared.js"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=3"></script>
 <script>
 {
-const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0, ravioli: 0 }, other: '', party: [], names: null };
+const S = { outing: null, order: null, n: { tickets: 2, chicken: 0, prime: 0, ravioli: 0 }, other: '', party: [], names: null, v: 1, need: '' };
+// Names come from Google two letters at a time, and only once the Google side has been updated (v 2).
+let seen = {};
+const find = q => { const k = q.slice(0, 2); if (S.v < 2 || k.length < 2) return Promise.resolve([]); return seen[k] = seen[k] || api('names', { start: k, token: S.order && S.order.token }).catch(() => { delete seen[k]; return []; }); };
+const check = async last => { const q = plain(last), hit = (await find(q)).find(x => plain(x.last) === q); return hit ? hit.need : ''; };
+async function lookMe() { const v = $('last').value, r = await check(v); if ($('last').value === v) { S.need = r; me(); } }
+function me() { const w = S.need ? WHY[S.need]($('last').value.trim()) : ''; $('why').textContent = w; $('why').hidden = !w; $('firstL').hidden = !(w || S.v < 2 || $('first').value); }
 const main = () => S.outing.date, night = () => $('nOther').checked ? S.other : main();
 const nights = () => (S.outing.nights || '').split(',').filter(Boolean);
 const linkToken = (location.hash.match(/^#r=(\w{20,40})$/) || [])[1];
@@ -177,6 +186,7 @@ function draw() {
   const go = $('goYes').checked ? 'yes' : $('goNo').checked ? 'no' : '', n = S.n;
   $('yes').hidden = go !== 'yes'; $('whoBox').hidden = $('sum').hidden = !go; $('totRow').hidden = go !== 'yes';
   Object.keys(n).forEach(k => $('n-' + k).textContent = n[k]);
+  $('dinHelp').textContent = n.tickets === 1 ? 'Pick a dinner for your ticket.' : 'Pick ' + n.tickets + ' dinners, one for each ticket.';
   $('mainDay').textContent = shortDay(main());
   $('otherDay').textContent = S.other ? shortDay(S.other) : 'A different night';
   $('otherSub').textContent = S.other ? 'Tap to change' : 'Pick from the calendar';
@@ -195,7 +205,8 @@ function draw() {
   const last = $('last').value.trim(), add = $('pYes').checked;
   $('say').textContent = add ? 'At the ticket booth, each person will say ' + booth(S.outing, '[their last name]') : 'At the ticket booth, everyone will say ' + booth(S.outing, last || '[your last name]').replace('my last name', 'the last name');
   $('names').hidden = !add;
-  if (add) { if (!S.names) S.names = names($('names'), S.party, { order: () => S.n, mine: () => $('last').value.trim(), next: nextShow(S.outing) }); else if (!$('names').contains(document.activeElement)) S.names.draw(); }
+  if (add) { if (!S.names) S.names = names($('names'), S.party, { order: () => S.n, mine: () => $('last').value.trim(), next: nextShow(S.outing), find, check, strict: true }); else if (!$('names').contains(document.activeElement)) S.names.draw(); }
+  me();
   const free = S.order ? S.order.free : 0, paid = S.order ? S.order.paid : 0, total = due({ tickets: n.tickets, free }, S.outing.price);
   $('total').textContent = money(total);
   $('math').textContent = plural(n.tickets, 'ticket') + ' at ' + money(S.outing.price) + (free ? ', ' + Math.min(free, n.tickets) + ' free' : '') + (paid ? '. You already paid ' + money(paid) + '.' : '');
@@ -205,6 +216,8 @@ function draw() {
 $('check').onclick = e => { const b = e.target.closest('button'); if (b) { S.n[b.dataset.k] = Number(b.dataset.v); draw(); } };
 $('form').addEventListener('change', e => { if (e.target.closest('#names')) return; $('err').textContent = ''; draw(); });
 $('pYes').addEventListener('change', () => { if (!S.party.length) S.party.push({ last: '', first: '', phone: '' }); S.names && S.names.draw(); });
+$('last').addEventListener('input', () => { S.need = ''; me(); lookMe(); });
+suggest($('last'), find, () => { lookMe(); draw(); });
 $('nOther').onclick = () => {
   const list = nights(), today = toDay(new Date());
   $('calHelp').textContent = list.length ? 'These are the nights you can choose. The group is going ' + shortDay(main()) + '.' : 'The group is going ' + shortDay(main()) + '. Nicole will check that there is a show the night you pick.';
@@ -218,16 +231,20 @@ $('form').onsubmit = async e => {
   e.preventDefault();
   const going = $('goYes').checked ? 'yes' : 'no', bad = (m, el) => { $('err').textContent = m; if (el) el.focus(); };
   if (going === 'yes' && meals(S.n) !== S.n.tickets) { bad('Your dinners don’t match your tickets yet. Fix that above, then send.'); return $('check').scrollIntoView({ block: 'center' }); }
-  if (!$('first').value.trim()) return bad('Please add your first name.', $('first'));
   if (!$('last').value.trim()) return bad('Please add your last name.', $('last'));
+  if (S.v < 2 && !$('first').value.trim()) return bad('Please add your first name.', $('first'));
   if ($('phone').value.replace(/\D/g, '').length < 10) return bad('Please add your cell phone number with the area code.', $('phone'));
-  const naming = going === 'yes' && S.n.tickets > 2 && $('pYes').checked, wrong = naming && S.names.problem();
+  $('send').disabled = true;
+  await lookMe();
+  const naming = going === 'yes' && S.n.tickets > 2 && $('pYes').checked, wrong = naming && await S.names.problem();
+  $('send').disabled = false;
+  if (going === 'yes' && S.need && !$('first').value.trim()) return bad(WHY[S.need]($('last').value.trim()), $('first'));
   if (wrong) { bad(wrong); return $('names').scrollIntoView({ block: 'nearest' }); }
   $('send').disabled = true; $('send').textContent = 'Sending…';
   try {
     S.order = await api('submit', { token: S.order && S.order.token, going, date: night(), ...S.n, party: naming ? S.party : [], first: $('first').value, last: $('last').value, phone: $('phone').value, note: $('gnote').value });
-    store.set('rd-order', S.order.token); done();
-  } catch (x) { bad(x.message); }
+    store.set('rd-order', S.order.token); seen = {}; done();
+  } catch (x) { if (x.code === 'first') { seen = {}; lookMe(); } bad(x.message); }
   $('send').disabled = false; draw();
 };
 $('cancel').onclick = () => done();
@@ -241,14 +258,14 @@ function who2(o) {
 function done() {
   const o = S.order, p = S.outing, yes = o.going === 'yes', total = due(o, p.price), left = total - o.paid;
   $('form').hidden = true; $('done').hidden = false; $('msg').hidden = true; details();
-  $('doneH').textContent = yes ? 'You’re on the list, ' + o.first + '!' : 'Thanks for letting us know, ' + o.first + '.';
+  $('doneH').textContent = yes ? 'You’re on the list!' : 'Thanks for letting us know!';
   $('doneP').textContent = yes ? (left > 0 ? 'Nicole has your order. The last step is paying.' : 'Nicole has your order.') : 'We’ll miss you. If plans change, you can change your answer below.';
   $('stub').hidden = !yes;
   $('stub').innerHTML = '<dl>' + [['Night', longDay(o.date)], ['Tickets', o.tickets + (o.free ? ' (' + o.free + ' free)' : '')], ...MEALS.filter(([k]) => o[k]).map(([k, , N]) => [N, o[k]]), ...(o.paid ? [['Total', money(total)], ['Paid', money(o.paid)]] : [])]
     .map(r => '<dt>' + r[0] + '</dt><dd>' + esc(r[1]) + '</dd>').join('') + '</dl>' + who2(o) + '<div class="tot"><span>' + (left > 0 ? 'You owe' : 'All paid, thank you') + '</span><b>' + money(Math.max(0, left)) + '</b></div>';
   $('pay').hidden = !(yes && left > 0 && p.venmo);
   $('venmo').textContent = 'Pay ' + money(left) + ' with Venmo';
-  $('venmo').href = 'https://venmo.com/' + encodeURIComponent(p.venmo) + '?txn=pay&amount=' + left.toFixed(2) + '&note=' + encodeURIComponent("Rattlin' D tickets, " + o.first + ' ' + o.last);
+  $('venmo').href = 'https://venmo.com/' + encodeURIComponent(p.venmo) + '?txn=pay&amount=' + left.toFixed(2) + '&note=' + encodeURIComponent("Rattlin' D tickets, " + fullName(o));
   $('venmoSub').textContent = 'Pays @' + p.venmo + '. ' + (o.venmoTap ? 'You opened Venmo already. Nicole will mark you paid once she sees it come through.' : 'Nicole will mark you paid once she sees it come through.');
   $('change').hidden = p.status !== 'open';
 }
@@ -272,7 +289,7 @@ const say = t => { $('msg').textContent = t; $('msg').hidden = false; };
     const r = await api('guest', { token: linkToken || store.get('rd-order') });
     if (linkToken && r.order) store.set('rd-order', linkToken);
     if (!r.outing) return say('There’s no show to sign up for right now. Nicole will send this link again when the next one is set.');
-    S.outing = r.outing; S.order = r.order; $('msg').hidden = true; details();
+    S.outing = r.outing; S.order = r.order; S.v = r.v || 1; $('msg').hidden = true; details();
     if (r.order) return done();
     if (r.me) { $('first').value = r.me.first; $('last').value = r.me.last; $('phone').value = phoneText(r.me.phone); }
     if (r.outing.deadline) { $('by').textContent = 'Please answer by ' + longDay(r.outing.deadline) + '.'; $('by').hidden = false; }

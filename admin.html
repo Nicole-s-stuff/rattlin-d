@@ -5,7 +5,7 @@
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rattlin' D">
 <link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="shared.css">
+<link rel="stylesheet" href="shared.css?v=3">
 <style>
 .wrap{max-width:860px;margin:auto;padding-inline:16px}
 .logo{display:block;width:min(250px,60%);height:auto;margin:auto;padding-block:12px 6px}
@@ -86,7 +86,7 @@ dialog h2{margin-bottom:12px}summary{font-weight:600;min-height:44px;align-conte
 <dialog id="dlg"><div id="dlgIn"></div></dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=2"></script><script src="shared.js"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=3"></script>
 <script>
 {
 const S = { d: { outings: [], people: [], orders: [], texts: [] }, id: '', filter: 'all', night: '', pass: store.get('rd-pass'), seq: 0 };
@@ -95,7 +95,14 @@ const show = () => S.d.outings.find(o => o.id === S.id);
 const full = p => [p.last, p.first].filter(Boolean).join(', ');
 const owed = o => due(o, show().price), left = o => owed(o) - o.paid;
 const mine = () => S.d.orders.filter(o => o.outing === S.id);
-const quiet = () => { const seen = new Set(mine().map(o => o.person)), on = new Set(mine().flatMap(o => party(o).map(p => p.phone)).filter(Boolean)); return S.d.people.filter(p => !seen.has(p.id) && !on.has(p.phone)); };
+const quiet = () => { const seen = new Set(mine().map(o => o.person)), on = new Set();
+  // Someone named on a friend's order counts as answered.
+  mine().flatMap(party).forEach(x => {
+    if (x.phone) on.add(x.phone);
+    const a = plain(x.first), l = S.d.people.filter(p => { const b = plain(p.first); return plain(p.last) === plain(x.last) && !seen.has(p.id) && (!a || !b || a.startsWith(b) || b.startsWith(a)); });
+    if (l.length === 1) seen.add(l[0].id);
+  });
+  return S.d.people.filter(p => !seen.has(p.id) && !on.has(p.phone)); };
 const tapped = o => o.going === 'yes' && o.venmoTap && left(o) > 0;
 const when = s => new Date(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const sms = (phone, body) => 'sms:' + phone + '?&body=' + encodeURIComponent(body);
@@ -234,7 +241,7 @@ function orderForm(o, person) {
   const n = o || { last: person ? person.last : '', first: person ? person.first : '', phone: person ? person.phone : '', going: 'yes', date: show().date, chicken: 0, prime: 0, ravioli: 0, free: 0, paid: 0, party: '', note: '', adminNote: '', person: person ? person.id : '' };
   const c = { chicken: n.chicken, prime: n.prime, ravioli: n.ravioli, free: n.free }, who = party(n).map(p => ({ ...p, phone: phoneText(p.phone) })), step = (k, t) => '<div class="row"><span>' + t + '</span><div class="step" data-k="' + k + '"><button type="button" aria-label="Less">&minus;</button><output></output><button type="button" aria-label="More">+</button></div></div>';
   const link = o && guestUrl + '#r=' + o.token;
-  open_('<h2>' + (o ? 'Change this order' : 'Add an order') + '</h2><form id="dF"><div class="two">' + F('fL', 'Last name', n.last) + F('fF', 'First name', n.first) + '</div>' + F('fP', 'Cell phone', phoneText(n.phone), 'type="tel"') +
+  open_('<h2>' + (o ? 'Change this order' : 'Add an order') + '</h2><form id="dF"><div class="two"><div class="ac">' + F('fL', 'Last name', n.last, 'autocomplete="off"') + '</div>' + F('fF', 'First name', n.first) + '</div>' + F('fP', 'Cell phone', phoneText(n.phone), 'type="tel"') +
     '<div class="two"><label>Going?<select id="fG"><option value="yes">Yes</option><option value="no">No</option></select></label>' + F('fD', 'Night', n.date, 'type="date"') + '</div><div id="fY">' + step('chicken', 'Chicken') + step('prime', 'Prime rib') + step('ravioli', 'Ravioli') + step('free', 'Free tickets') +
     '<div class="box"><div class="row"><span id="fT"></span></div><label>Amount paid<input id="fA" type="number" inputmode="decimal" min="0" step="0.01" value="' + (n.paid || '') + '"></label></div></div>' +
     '<details id="dW"' + (who.length ? ' open' : '') + '><summary>Other names on this order</summary><div class="names" id="dN"></div></details>' +
@@ -243,7 +250,10 @@ function orderForm(o, person) {
     (o && o.phone ? '<a class="btn" href="' + esc(sms(o.phone, "Here's your Rattlin' D order" + (left(o) > 0 ? '. You owe ' + money(left(o)) + ', and you can pay with Venmo here: ' : ': ') + link)) + '">Text them their order' + (left(o) > 0 ? ' and pay link' : '') + '</a>' : '') +
     foot('Save') + (o ? '<button type="button" class="plain" id="dDel">Delete this order</button>' : '') + '</form>', 'Order');
   $('fG').value = n.going; if (n.person) $('fC').value = n.person;
-  const nm = names($('dN'), who, { order: () => c, mine: () => $('fL').value.trim(), next: nextShow(show()) });
+  const find = async q => S.d.people.filter(p => plain(p.last).startsWith(q)).sort((a, b) => full(a).localeCompare(full(b))).map(p => ({ ...p, label: full(p) + (p.phone ? ' ' + phoneText(p.phone) : '') }));
+  const check = async last => { const k = plain(last); return !k ? '' : mine().some(x => x !== o && x.id !== n.id && x.going === 'yes' && [x, ...party(x)].some(y => plain(y.last) === k)) ? 'taken' : S.d.people.filter(p => plain(p.last) === k).length > 1 ? 'many' : ''; };
+  const nm = names($('dN'), who, { order: () => c, mine: () => $('fL').value.trim(), next: nextShow(show()), find, check });
+  suggest($('fL'), find, p => { $('fF').value = p.first; if (p.phone) $('fP').value = phoneText(p.phone); $('fC').value = p.id; });
   const upd = () => {
     const t = meals(c); $('dW').hidden = $('fG').value === 'no'; nm.draw(); c.free = Math.min(c.free, t); $('fY').hidden = $('fG').value === 'no'; $('fD').parentElement.hidden = $('fG').value === 'no';
     document.querySelectorAll('#dF .step[data-k]').forEach(s => s.querySelector('output').textContent = c[s.dataset.k]);
@@ -252,11 +262,11 @@ function orderForm(o, person) {
   document.querySelectorAll('#dF .step[data-k]').forEach(s => { const [a, b] = s.querySelectorAll('button'), k = s.dataset.k; a.onclick = () => { c[k] = Math.max(0, c[k] - 1); upd(); }; b.onclick = () => { c[k]++; upd(); }; });
   $('fG').onchange = upd; upd();
   sure('dDel', 'Tap again to delete for good', () => submit('deleteOrder', { id: o.id }));
-  $('dF').onsubmit = e => {
+  $('dF').onsubmit = async e => {
     e.preventDefault(); const going = $('fG').value;
     if (going === 'yes' && !meals(c)) return $('dErr').textContent = 'Add at least one dinner.';
     if (going === 'yes' && !$('fD').value) return $('dErr').textContent = 'Pick a night.';
-    const wrong = going === 'yes' && nm.problem(); if (wrong) return $('dErr').textContent = wrong;
+    const wrong = going === 'yes' && await nm.problem(); if (wrong) return $('dErr').textContent = wrong;
     submit('saveOrder', { id: o && o.id, party: who, outing: S.id, last: $('fL').value, first: $('fF').value, phone: $('fP').value, going, date: $('fD').value, ...c, paid: $('fA').value, adminNote: $('fN').value, person: $('fC').value });
   };
 }
