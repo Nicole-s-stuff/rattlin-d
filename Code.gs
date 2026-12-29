@@ -7,6 +7,13 @@
  * Forgot the admin passcode? Pick resetPasscode in the menu at the top, press Run,
  * then open the admin page and choose a new one. No orders are lost.
  */
+// First in the file, so it is already chosen in the menu at the top. Press Run to let Google send emails, and to get a test.
+function testEmail() {
+  const to = props_().getProperty('EMAIL');
+  if (!to) throw new Error('Add your email address under Details on the admin page first.');
+  MailApp.sendEmail({ to: to, subject: "Rattlin' D: test", body: 'It works! You will get an email like this each time someone answers.', name: "Rattlin' D Tickets" });
+}
+
 const TABS = {
   Outings: ['id', 'theme', 'titleValentine', 'titleChristmas', 'status', 'date', 'dinner', 'show', 'end', 'price', 'nights', 'deadline', 'note', 'place', 'address', 'venmo', 'booth', 'tab'],
   People: ['id', 'last', 'first', 'phone', 'mason'],
@@ -22,13 +29,6 @@ const NUMBERS = ['price', 'tickets', 'free', 'paid'].concat(MEALS);
 const total_ = o => MEALS.reduce((n, k) => n + (o[k] || 0), 0);
 
 function resetPasscode() { props_().deleteProperty('PASS'); }
-
-/** Run this once so Google can ask permission to send email. It sends a test to the address in Details. */
-function testEmail() {
-  const to = props_().getProperty('EMAIL');
-  if (!to) throw new Error('Add your email address under Details on the admin page first.');
-  MailApp.sendEmail({ to: to, subject: "Rattlin' D: test", body: 'It works! You will get an email like this each time someone answers.', name: "Rattlin' D Tickets" });
-}
 
 function doGet() {
   return ContentService.createTextOutput("Rattlin' D tickets is running. Copy this page's link and give it to Claude.");
