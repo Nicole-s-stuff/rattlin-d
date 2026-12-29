@@ -22,11 +22,11 @@ END:VTIMEZONE
 BEGIN:VEVENT
 UID:2027-11-11@rattlin-d
 DTSTAMP:20261228T000000Z
-DTSTART;TZID=America/Denver:20271111T180000
+DTSTART;TZID=America/Denver:20271111T174000
 DTEND;TZID=America/Denver:20271111T210000
 SUMMARY:Rattlin' D dinner and show
 LOCATION:Rattlin' D Playhouse\, 505 Hope Circle\, Hurricane\, UT 84737
-DESCRIPTION:Dinner starts at 6:00 pm. Show starts at 7:00 pm. At the box
-  office\, say "Kimzey group\," then your last name.
+DESCRIPTION:Doors open at 5:40 pm (dinner served until around 6:40). Show 
+ starts at 7:00 pm. At the box office\, say "Kimzey group\," then your last name.
 END:VEVENT
 END:VCALENDAR

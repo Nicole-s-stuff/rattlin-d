@@ -87,7 +87,7 @@ dialog h2{margin-bottom:12px}summary{font-weight:600;min-height:44px;align-conte
 <dialog id="dlg"><div id="dlgIn"></div></dialog>
 <div id="toast" role="status" hidden></div>
 
-<script src="config.js?v=2"></script><script src="shared.js?v=9"></script>
+<script src="config.js?v=2"></script><script src="shared.js?v=10"></script>
 <script>
 {
 const S = { d: { outings: [], people: [], orders: [], texts: [] }, id: '', filter: 'all', night: '', pass: store.get('rd-pass'), seq: 0, shown: new Set() };
@@ -201,7 +201,7 @@ function list() {
 // "this Saturday" when the answer-by date is within a week (or blank), otherwise the full date.
 const byWhen = d => { if (!d) return 'this Saturday'; const n = Math.round((toDate(d) - toDate(toDay(new Date()))) / 864e5); return n >= 0 && n < 7 ? 'this ' + toDate(d).toLocaleDateString('en-US', { weekday: 'long' }) : longDay(d); };
 const invite = () => { const o = show(), n = showName(o); return ['Holy Cow!', "Tickets for Rattlin' D" + (n ? ' "' + n + '"' : '') + ' are upon us! I need to let Drew know our ticket order by ' + byWhen(o.deadline) + '!', 'We are going ' + longDay(o.date) + '!',
-  'Dinner is at ' + clock(o.dinner) + ', show at ' + clock(o.show) + '.', 'Tickets are ' + money(o.price) + '.', "This link will make it super easy to let me know if you're coming, and what your dinner orders are: " + guestUrl].join('\n'); };
+  'Doors open at ' + clock(o.dinner) + ' (' + served(o) + '), show at ' + clock(o.show) + '.', 'Tickets are ' + money(o.price) + '.', "This link will make it super easy to let me know if you're coming, and what your dinner orders are: " + guestUrl].join('\n'); };
 
 $('chips').onclick = e => { const b = e.target.closest('button'); if (b) { S.filter = b.dataset.f; const x = $('chips').scrollLeft; draw(); $('chips').scrollLeft = x; } };
 $('nights').onclick = e => { const b = e.target.closest('button'); if (b) { S.night = b.dataset.d; draw(); } };
@@ -296,7 +296,7 @@ function outingForm(o) {
     (S.d.people.length ? '' : '<div class="box" style="margin-bottom:16px"><b>Bring in your old spreadsheet?</b><small>It copies your names, phone numbers and last orders. Paste its link.</small><input id="impL" type="url" placeholder="https://docs.google.com/…" aria-label="Spreadsheet link"><button type="button" id="impB">Bring it in</button><p class="err" id="impE" role="alert"></p></div>') +
     '<form id="dF"><label>Look<select id="oT"><option value="valentine">Valentine’s</option><option value="christmas">Christmas</option></select></label>' + F('oN', 'Name of the show', '', 'maxlength="80"') + F('oD', 'Main date', n.date, 'type="date" required') +
     (o && mine().some(x => x.date === o.date) ? '<label class="row" id="mvL" hidden style="justify-content:flex-start"><input type="checkbox" id="mv" checked style="width:28px;height:28px;min-height:0;margin:0"><span>Move everyone on the old main date too</span></label>' : '') +
-    '<div class="two">' + F('oA', 'Dinner', n.dinner, 'type="time"') + F('oB', 'Show', n.show, 'type="time"') + F('oC', 'Ends about', n.end, 'type="time"') + F('oP', 'Ticket price', n.price, 'type="number" inputmode="decimal" min="0" step="0.01"') + '</div>' +
+    '<div class="two">' + F('oA', 'Doors open', n.dinner, 'type="time"') + F('oB', 'Show', n.show, 'type="time"') + F('oC', 'Ends about', n.end, 'type="time"') + F('oP', 'Ticket price', n.price, 'type="number" inputmode="decimal" min="0" step="0.01"') + '</div>' +
     '<div class="box"><b>Other nights people can pick</b><small>Tap each night there’s a show. If you leave this empty, they can pick any date.</small><button type="button" id="oS"></button><div id="oCal" hidden></div></div>' +
     F('oL', 'Please answer by <small>Optional</small>', n.deadline, 'type="date"') + '<label>Message on the order page <small>Optional. Shows at the top, under the name of the show.</small><textarea id="oM" rows="2" maxlength="500">' + esc(noteText(n)) + '</textarea></label>' +
     F('oW', 'Place', n.place) + F('oX', 'Address', n.address) + F('oV', 'Venmo name', n.venmo, 'autocapitalize="off"') + F('oK', 'Your group’s name at the box office <small>Just the name, like Kimzey</small>', boothName(n)) +
@@ -336,8 +336,8 @@ const smsMany = (phones, body) => (/iPhone|iPad|Macintosh/.test(navigator.userAg
 const KINDS = {
   ask: { name: 'Do you want tickets?', to: () => quiet().map(p => ({ id: p.id, name: full(p), phone: p.phone })), none: 'Everyone has answered.', msg: () => invite().replace(guestUrl, '[link]') },
   owe: { name: 'You still owe', to: () => mine().filter(o => o.going === 'yes' && left(o) > 0).map(person_), none: 'Nobody owes anything.', msg: () => "Hi! You still owe [owes] for your Rattlin' D tickets on [night]. You can pay with Venmo here: [link]" },
-  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').flatMap(o => [person_(o), ...party(o).filter(p => p.phone).map(p => ({ id: o.id + p.phone, name: fullName(p) + ' (with ' + o.last + ')', phone: p.phone, o, p }))]), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. At the box office, say [booth] Directions and details: [link]',
-    all: () => "Rattlin' D is coming up on [night]! Dinner is at " + clock(show().dinner) + ', show at ' + clock(show().show) + ', at ' + show().address + '. At the box office, say ' + booth(show(), '[your last name]') + ' Directions: [directions]' }
+  see: { name: 'See you at the show', to: () => mine().filter(o => o.going === 'yes').flatMap(o => [person_(o), ...party(o).filter(p => p.phone).map(p => ({ id: o.id + p.phone, name: fullName(p) + ' (with ' + o.last + ')', phone: p.phone, o, p }))]), none: 'No one is going yet.', msg: () => "Rattlin' D is coming up on [night]! Doors open at " + clock(show().dinner) + ' (' + served(show()) + '), show at ' + clock(show().show) + ', at ' + show().address + '. You have [order]. At the box office, say [booth] Directions and details: [link]',
+    all: () => "Rattlin' D is coming up on [night]! Doors open at " + clock(show().dinner) + ' (' + served(show()) + '), show at ' + clock(show().show) + ', at ' + show().address + '. At the box office, say ' + booth(show(), '[your last name]') + ' Directions: [directions]' }
 };
 // Leaves out the tickets of anyone who gets their own text.
 function mineOnly(o) { const r = {}; MEALS.forEach(([k]) => r[k] = o[k] - party(o).filter(p => p.phone).reduce((n, p) => n + p[k], 0)); return meals(r) ? r : o; }

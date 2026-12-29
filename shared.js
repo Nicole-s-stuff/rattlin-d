@@ -8,6 +8,8 @@ const toDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, 
 const longDay = s => s ? toDate(s).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : '';
 const shortDay = s => s ? toDate(s).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : '';
 const clock = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+// Doors open, and dinner is served for about an hour after that.
+const served = o => { if (!o.dinner) return ''; const [h, m] = o.dinner.split(':').map(Number); return 'dinner served until around ' + clock(String(h + 1).padStart(2, '0') + ':' + String(m).padStart(2, '0')).replace(/ [ap]m$/, ''); };
 const phoneText = p => p && p.length === 10 ? '(' + p.slice(0, 3) + ') ' + p.slice(3, 6) + '-' + p.slice(6) : p || '';
 const due = (o, price) => Math.max(0, (o.tickets || 0) - (o.free || 0)) * price;
 const MEALS = [['chicken', 'chicken', 'Chicken'], ['prime', 'prime rib', 'Prime rib'], ['ravioli', 'ravioli', 'Ravioli']];
