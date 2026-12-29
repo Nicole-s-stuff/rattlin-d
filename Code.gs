@@ -23,6 +23,13 @@ const total_ = o => MEALS.reduce((n, k) => n + (o[k] || 0), 0);
 
 function resetPasscode() { props_().deleteProperty('PASS'); }
 
+/** Run this once so Google can ask permission to send email. It sends a test to the address in Details. */
+function testEmail() {
+  const to = props_().getProperty('EMAIL');
+  if (!to) throw new Error('Add your email address under Details on the admin page first.');
+  MailApp.sendEmail({ to: to, subject: "Rattlin' D: test", body: 'It works! You will get an email like this each time someone answers.', name: "Rattlin' D Tickets" });
+}
+
 function doGet() {
   return ContentService.createTextOutput("Rattlin' D tickets is running. Copy this page's link and give it to Claude.");
 }
@@ -39,6 +46,7 @@ function doPost(e) {
       lock.waitLock(25000);
       try { splitOrders_(); out = { ok: true, data: route_(q) }; SpreadsheetApp.flush(); }
       finally { lock.releaseLock(); }
+      tell_();
     }
   } catch (err) {
     out = { ok: false, error: String(err && err.message || err), code: err && err.code || '' };
@@ -57,10 +65,10 @@ function route_(q) {
   if (q.fn === 'setPasscode') return setPasscode_(a.pass);
   checkPass_(q.pass);
   const admin = { load: () => 0, saveOuting: saveOuting_, saveOrder: saveOrder_, deleteOrder: x => remove_('Orders', x.id),
-    savePerson: savePerson_, deletePerson: x => remove_('People', x.id), importOld: importOld_, texted: texted_ };
+    saveEmail: x => props_().setProperty('EMAIL', email_(x.email)), savePerson: savePerson_, deletePerson: x => remove_('People', x.id), importOld: importOld_, texted: texted_ };
   if (!Object.prototype.hasOwnProperty.call(admin, q.fn)) fail_('Unknown request');
   admin[q.fn](a);
-  return { outings: read_('Outings'), people: read_('People'), orders: read_('Orders'), texts: read_('Texts'), sheet: book_().getUrl() };
+  return { outings: read_('Outings'), people: read_('People'), orders: read_('Orders'), texts: read_('Texts'), email: props_().getProperty('EMAIL') || '', sheet: book_().getUrl() };
 }
 
 /* ---------- guests ---------- */
@@ -107,18 +115,22 @@ function submit_(a) {
   const now = new Date().toISOString();
   o.updated = now;
   if (old) {
+    const was = brief_(old);
     Object.assign(old, o);
     if (old.adminNote === OFF || old.adminNote === OFF_ASK) old.adminNote = '';
     if (a.off && o.going === 'no') takeOff_(old);
-    write_('Orders', old); keepParty_(o.party); return forGuest_(old);
+    write_('Orders', old); keepParty_(o.party);
+    if (brief_(old) !== was) news_(old, outing, true);
+    return forGuest_(old);
   }
   const row = Object.assign({ id: id_(), token: Utilities.getUuid().replace(/-/g, ''), outing: outing.id, created: now, free: 0, paid: 0, source: 'form' }, o);
   row.person = match_(row);
-  if (a.off && row.going === 'no') { takeOff_(row); write_('Orders', row); return forGuest_(row); }
+  if (a.off && row.going === 'no') { takeOff_(row); write_('Orders', row); news_(row, outing); return forGuest_(row); }
   const who = row.person && read_('People').find(p => p.id === row.person);
   if (who && (!who.phone || !who.first)) { who.phone = who.phone || row.phone; who.first = who.first || row.first; write_('People', who); }
   write_('Orders', row);
   keepParty_(row.party);
+  news_(row, outing);
   return forGuest_(row);
 }
 
@@ -131,6 +143,30 @@ function takeOff_(o) {
   if (id && read_('People').some(p => p.id === id)) { remove_('People', id); o.adminNote = OFF; }
   else o.adminNote = read_('People').some(p => plain_(p.last) === plain_(o.last)) ? OFF_ASK : OFF;
   o.person = '';
+}
+
+/* Email to Nicole. It's written while the order is saved, but sent afterward, so it can never hold up or lose an order. */
+let NEWS = null;
+const brief_ = o => JSON.stringify([o.last, o.first, o.phone, o.going, o.date, o.note, o.party, o.adminNote].concat(MEALS.map(k => o[k])));
+function news_(o, outing, changed) {
+  const who = [o.first, o.last].filter(String).join(' '), s = n => n === 1 ? '' : 's', food = p => MEALS.filter(k => p[k]).map(k => p[k] + ' ' + ORDER[k].toLowerCase()).join(', ');
+  const night = d => Utilities.formatDate(new Date(d + 'T12:00:00Z'), 'UTC', 'EEEE, MMMM d'), phone = o.phone ? 'Phone: (' + o.phone.slice(0, 3) + ') ' + o.phone.slice(3, 6) + '-' + o.phone.slice(6) : '';
+  const lines = [], yes = o.going === 'yes', party = o.party ? JSON.parse(o.party) : [];
+  if (yes) {
+    const due = Math.max(0, o.tickets - o.free) * outing.price;
+    lines.push(who + (changed ? ' changed their order.' : ' is coming!'), '', o.tickets + ' ticket' + s(o.tickets) + ': ' + food(o), night(o.date) + (o.date === outing.date ? '' : ' (a different night)'), 'Total $' + due + (o.paid ? ', paid $' + o.paid : ''));
+    if (party.length) lines.push('', 'Names on the tickets:', ...party.map(p => '- ' + [p.last, p.first].filter(String).join(', ') + ': ' + food(p)));
+  } else lines.push(who + ' is not coming this time.' + (o.adminNote === OFF ? ' They asked to come off your list for future shows, so they were removed.' : o.adminNote === OFF_ASK ? ' ' + OFF_ASK : ''));
+  if (phone) lines.push('', phone);
+  if (o.note) lines.push('', 'Their note: ' + o.note);
+  const all = read_('Orders').filter(x => x.outing === outing.id && x.going === 'yes'), sum = k => all.reduce((n, x) => n + x[k], 0);
+  lines.push('', 'So far: ' + sum('tickets') + ' ticket' + s(sum('tickets')) + ' (' + MEALS.map(k => sum(k) + ' ' + ORDER[k].toLowerCase()).join(', ') + ')', '', 'See everyone: https://nicole-s-stuff.github.io/rattlin-d/admin.html');
+  NEWS = { subject: "Rattlin' D: " + who + (yes ? (changed ? ' changed to ' : ', ') + o.tickets + ' ticket' + s(o.tickets) : ' is not coming'), body: lines.join('\n') };
+}
+function tell_() {
+  const to = NEWS && props_().getProperty('EMAIL');
+  if (!to) return;
+  try { MailApp.sendEmail({ to: to, subject: NEWS.subject, body: NEWS.body, name: "Rattlin' D Tickets" }); } catch (e) { console.error('Email not sent: ' + e); }
 }
 
 /** Checks the names someone added for the rest of their tickets. Each name takes some of the order's dinners. */
@@ -497,5 +533,6 @@ function text_(v, max) { return String(v == null ? '' : v).trim().slice(0, max);
 function phone_(v) { return String(v || '').replace(/\D/g, '').slice(-10); }
 function count_(v) { return Math.min(99, Math.max(0, Math.floor(Number(v) || 0))); }
 function money_(v) { return typeof v === 'number' ? v : Number(String(v).replace(/[^\d.-]/g, '')) || 0; }
+function email_(v) { const t = text_(v, 100); if (t && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(t)) fail_('Check the email address.'); return t; }
 function day_(v) { return /^\d{4}-\d\d-\d\d$/.test(v || '') ? v : ''; }
 function time_(v) { return /^\d\d:\d\d$/.test(v || '') ? v : ''; }
